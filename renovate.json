@@ -1,0 +1,20 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Seoul",
+  "schedule": ["before 9am on monday"],
+  "labels": ["deps"],
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "description": "패치는 주 1회 묶어서 PR (설계서 4-3)",
+      "matchUpdateTypes": ["patch"],
+      "groupName": "patch updates"
+    },
+    {
+      "description": "마이너 · 메이저는 ADR 검토 후 Dependency Dashboard 이슈에서 체크해야 PR이 생깁니다",
+      "matchUpdateTypes": ["minor", "major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

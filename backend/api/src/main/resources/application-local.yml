@@ -1,0 +1,10 @@
+# 로컬 개발 전용 설정
+# IntelliJ 무료 버전에 없는 Spring 빈 · 매핑 탐색을 Actuator로 대신합니다 (설계서 5-3).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,beans,mappings,env
+  endpoint:
+    env:
+      show-values: when-authorized

@@ -1,0 +1,19 @@
+# 윈도우와 맥에서 같은 파일이 같은 바이트가 되도록, 텍스트는 모두 LF로 고정합니다.
+# (윈도우에서 gradlew, 셸 스크립트가 CRLF 때문에 실패하는 문제를 막습니다)
+* text=auto eol=lf
+
+# Windows 전용 배치 파일만 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 바이너리
+*.bin binary
+*.jar binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff2 binary
+*.zip binary

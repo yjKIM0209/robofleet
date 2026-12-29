@@ -1,0 +1,10 @@
+### VS Code REST Client: 오른쪽 아래에서 환경 "local" 선택 후 "Send Request"
+
+### 헬스 체크
+GET {{base}}/actuator/health
+
+### 등록된 API 매핑 (local 프로필)
+GET {{base}}/actuator/mappings
+
+### OpenAPI 명세
+GET {{base}}/v3/api-docs

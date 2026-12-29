@@ -1,0 +1,22 @@
+{
+  // 설계서 5-3: VS Code는 프론트 · 프로토콜 · 문서 담당. 백엔드는 IntelliJ에서만 엽니다.
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "bradlc.vscode-tailwindcss",
+    "vitest.explorer",
+    "ms-playwright.playwright",
+    "humao.rest-client",
+    "editorconfig.editorconfig",
+    "anthropic.claude-code"
+  ],
+  // 같은 Gradle 프로젝트를 IntelliJ와 중복으로 인덱싱 · 빌드하지 않도록 Java 확장은 쓰지 않습니다.
+  // 이미 설치되어 있다면 확장 화면에서 "사용 안 함(작업 영역)"을 눌러 이 프로젝트에서만 꺼 주세요.
+  "unwantedRecommendations": [
+    "redhat.java",
+    "vscjava.vscode-java-pack",
+    "vscjava.vscode-gradle",
+    "vmware.vscode-boot-dev-pack",
+    "vmware.vscode-spring-boot"
+  ]
+}

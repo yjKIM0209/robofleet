@@ -1,0 +1,19 @@
+{
+  "name": "robofleet",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @robofleet/web dev",
+    "build": "pnpm --filter @robofleet/web build",
+    "typecheck": "pnpm --filter @robofleet/web typecheck",
+    "lint": "pnpm --filter @robofleet/web lint",
+    "test": "pnpm --filter @robofleet/web test",
+    "verify": "pnpm --filter @robofleet/web verify",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f db"
+  }
+}

@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+
+# pnpm 10은 의존성의 설치 스크립트를 기본으로 막습니다. 꼭 필요한 것만 허용합니다.
+onlyBuiltDependencies:
+  - esbuild

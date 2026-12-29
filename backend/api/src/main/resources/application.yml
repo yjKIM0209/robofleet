@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: robofleet-api
+  threads:
+    virtual:
+      enabled: true
+  config:
+    # 저장소 루트의 .env(PC마다 다른 값)를 읽습니다. 없으면 건너뜁니다.
+    # IntelliJ 실행(작업 폴더 backend/)과 gradle bootRun(작업 폴더 backend/api/) 모두 대응합니다.
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+
+server:
+  port: ${API_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

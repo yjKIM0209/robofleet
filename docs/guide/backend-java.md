@@ -1,0 +1,99 @@
+# 백엔드 가이드 (backend/api — Spring Boot)
+
+**언제 읽나**: REST · WebSocket 서버, DB, 보안, 엑셀, 정기 작업을 만들거나 고칠 때. 시뮬레이터 자체는 [backend-sim.md](backend-sim.md).
+근거: 설계서 7장 · 9장 · 10장 · 13-3, ADR 0007.
+
+## 1. Spring Boot 4 · Jackson 3 — 예제를 그대로 쓰지 않습니다
+
+인터넷 · AI 예제 대부분은 Boot 3 · Jackson 2 기준이라 그대로 쓰면 컴파일이 안 되거나 다르게 동작합니다.
+
+| 항목 | 이 프로젝트 (Boot 4.1 · Jackson 3) | 예전 예제 (쓰지 않음) |
+| :--- | :--- | :--- |
+| 패키지 | `tools.jackson.databind.*` · `tools.jackson.core.*` | `com.fasterxml.jackson.databind.*` |
+| 어노테이션 | `com.fasterxml.jackson.annotation.*` (그대로) | — |
+| 매퍼 | `JsonMapper` (불변, 빌더로 생성) | `ObjectMapper` 직접 설정 |
+| 전역 설정 | `JsonMapperBuilderCustomizer` 빈 | `Jackson2ObjectMapperBuilderCustomizer` |
+| 직렬화기 등록 | `@JacksonComponent` | `@JsonComponent` |
+| 예외 | `JacksonException` (unchecked) | `JsonProcessingException` (checked) |
+
+- `spring-boot-jackson2` 호환 모듈은 넣지 않습니다. Jackson 2에 묶인 라이브러리(예: jjwt-jackson)도 피합니다.
+- JWT는 Spring Security OAuth2 Resource Server 기본(Nimbus) 인코더 · 디코더를 씁니다.
+- Boot 4 스타터 이름이 바뀌었습니다: 웹은 `spring-boot-starter-webmvc`, 테스트는 기술별 `*-test` 스타터(`spring-boot-starter-webmvc-test` 등), Flyway는 `spring-boot-starter-flyway`.
+- 새 라이브러리 · 버전 변경은 ADR을 먼저 쓰고 `backend/gradle/libs.versions.toml`에서만 버전을 관리합니다. Boot가 관리하는 것은 버전을 쓰지 않습니다.
+
+## 2. 패키지와 계층 (설계서 9-1)
+
+```text
+com.robofleet.api
+├─ realtime/   FleetWebSocketHandler, SessionRegistry, TelemetryEncoder, TelemetryBroadcaster
+├─ command/  alarm/  mission/  map/  auth/  export/
+├─ sim/        SimulationRunner — 스케줄러와 sim-core를 잇는 유일한 곳
+└─ common/     인증 · 권한 · 오류 응답 · Idempotency · 엑셀 · 보관 정리 · 공개 데모 보호 · health (템플릿 후보)
+```
+
+- **`common`은 도메인 패키지를 import하지 않습니다** (도메인 → `common` 한쪽). 도메인 값은 설정 · 인자로 받습니다 (`docs/guide/README.md` 재사용 경계).
+- **기능(도메인) 단위 패키지**, 그 안에서 `controller → service → repository`. 다른 기능의 repository를 직접 부르지 않고 service를 부릅니다.
+- **엔티티를 응답으로 내보내지 않습니다.** 요청 · 응답은 Java `record` DTO로 변환합니다. 이유: 엔티티를 바꿀 때 API가 같이 깨지지 않게.
+- 컨트롤러는 얇게: 검증(`@Valid`) · 변환 · 호출만. 규칙은 service에.
+- 시뮬레이션 상태는 `sim/`의 틱 스레드만 바꿉니다. 컨트롤러는 명령을 동시성 큐에 넣고 바로 돌아옵니다 (`202`).
+
+## 3. REST 규칙 (설계서 7-1)
+
+- 기본 경로 `/api/v1`, JSON, 목록은 `page` · `size` · `sort`, 이력 기본 기간은 최근 24시간.
+- **오류는 RFC 9457 Problem Details**(`ProblemDetail`)로 통일합니다. `@RestControllerAdvice` 한 곳에서 예외 → 응답으로 바꿉니다.
+  - 검증 실패 400(`errors`에 필드별 메시지), 인증 401, 권한 403, 없음 404, 충돌 409, 제한 초과 429.
+  - 예상 못 한 예외는 500 + `detail`에 내부 메시지를 넣지 않습니다(로그에만, 추적 ID로 연결).
+- 명령 API는 `Idempotency-Key` 필수. 같은 키로 다시 오면 처음 결과를 그대로 돌려줍니다.
+- 컨트롤러에 OpenAPI 설명(springdoc)을 붙입니다. 프론트 타입이 여기서 생성됩니다 — API를 바꾸면 프론트 생성물도 같은 PR에서 갱신.
+
+## 4. 데이터베이스 (설계서 10장)
+
+- 스키마 변경은 Flyway 마이그레이션(`V1__init.sql` …)으로만 합니다. 적용된 마이그레이션 파일은 고치지 않고 새 버전을 추가합니다.
+  ERD는 DBeaver로 추출해 `docs/erd/`에 둡니다. 라이브 서버 데이터는 데모 데이터라 시작할 때 시드로 다시 만듭니다.
+- `spring.jpa.open-in-view=false`. 지연 로딩은 트랜잭션 안에서만, 목록은 fetch join · DTO 조회로 N+1을 막습니다.
+- 트랜잭션은 service 메서드 단위. 조회는 `@Transactional(readOnly = true)`.
+- **틱 스레드는 DB를 기다리지 않습니다.** 알람 · 미션 · 명령 이벤트는 비동기 큐로 넘겨 별도 스레드가 묶어서 저장합니다.
+- 보관 기간: 알람 · 명령 30일, 미션 7일. 정리 작업은 매일 04:00, 10,000행씩 (설계서 10장, D-12).
+- 자동 생성 미션은 완료 때 1행만 저장합니다(진행 이벤트 생략). `robot_state_1s`는 1차에서 만들지 않습니다 (13-3 부하 예산).
+
+## 5. WebSocket 서버 (설계서 7-2 · 9-4 · 13-3)
+
+- 스냅샷은 틱마다 **한 번만 인코딩**해서 같은 `BinaryMessage`를 모든 세션에 보냅니다.
+- 세션마다 `ConcurrentWebSocketSessionDecorator`(전송 제한 1초, 버퍼 512KB, 초과 시 오래된 메시지 버림)를 씌웁니다. 느린 세션 하나가 전체를 막지 않게.
+- **무료 서버 부하 예산**: 동시 세션 20개(넘으면 종료 코드 4001), `VIEW visible:false` 세션은 1Hz, 30분 동안 `ACTIVE`가 없으면 4002로 종료.
+  공개 서버(`ROBOFLEET_PUBLIC_DEMO=true`)에서는 부하 측정 모드 요청을 거부합니다.
+- 접속은 1회용 티켓(30초)으로 인증합니다. URL에 JWT를 남기지 않습니다.
+
+## 6. 보안 (설계서 9-5)
+
+- 익명 = VIEWER, 로그인 = OPERATOR · ADMIN. 권한은 메서드 보안(`@PreAuthorize`)으로 컨트롤러에 명시합니다.
+- 체험 계정(`operator` · `admin` / `demo`)은 데모 프로필에서만 만듭니다.
+- 공개 데모 보호: 방문자가 바꾼 설정 · 정지 · 장애는 5분 뒤 기본값으로 되돌리고, 관리 동작은 계정당 분당 5회(초과 429).
+- 엑셀 업로드는 .xlsx · 1MB · 200행 · 압축 해제 크기 제한, 내보내기는 모든 값을 문자열 셀로 (수식 실행 방지).
+- 한글 파일명은 `Content-Disposition: attachment; filename*=UTF-8''…`로 보냅니다.
+- CORS는 웹 도메인만 허용합니다. 비밀값은 환경 변수로만 받고 코드 · 설정 파일에 쓰지 않습니다.
+
+## 7. 정기 작업 · 로그 · 지표
+
+- 정기 작업(보관 정리 04:00, 공개 데모 5분 복구)은 `@Scheduled`로 서버 안에서 돌립니다. GitHub 예약 워크플로는 쓰지 않습니다.
+- 로그는 SLF4J. 틱 루프 안에서는 매 틱 로그를 찍지 않고, 1초 요약이나 이상 상황만 찍습니다.
+- 지표 이름은 설계서 9-4의 `robofleet.*`를 그대로 씁니다 (Micrometer). 새 지표는 설계서와 이 가이드에 함께 적습니다.
+
+## 8. 테스트
+
+- 단위 테스트: service · 인코더 · 규칙 (JUnit 5 + AssertJ).
+- 웹 계층: `@WebMvcTest` 슬라이스로 컨트롤러 · 오류 응답 형식 확인.
+- DB가 필요한 테스트는 Testcontainers(PostgreSQL 17). H2로 대신하지 않습니다 (SQL 방언 차이).
+- 골든 샘플: `TelemetryEncoder` 출력이 `protocol/golden/*.bin`과 바이트 단위로 같아야 합니다.
+- 포맷은 Spotless(google-java-format AOSP, 4칸)가 정합니다. 손으로 맞추지 말고 `./gradlew spotlessApply`.
+
+## 체크리스트
+
+- [ ] Jackson import가 `tools.jackson.*`이고, `ObjectMapper` 예전 설정 코드가 없는가
+- [ ] 엔티티가 응답으로 나가지 않는가 (record DTO)
+- [ ] 오류가 `ProblemDetail` 형식이고, 500에 내부 메시지가 노출되지 않는가
+- [ ] 목록 조회에 N+1이 없는가 (SQL 로그로 확인)
+- [ ] 틱 스레드에서 DB · 네트워크를 기다리지 않는가
+- [ ] 권한(`@PreAuthorize`)과 `Idempotency-Key`가 명령 API에 있는가
+- [ ] API를 바꿨다면 OpenAPI → 프론트 생성 타입도 갱신했는가
+- [ ] `./gradlew spotlessCheck build`가 통과하는가

@@ -1,0 +1,101 @@
+# 설계서 12-3의 web.yml · backend.yml을 한 파일로 합친 CI입니다.
+# 바뀐 경로에 해당하는 작업만 실행하고, 마지막 ci-ok 하나만 브랜치 보호의 "필수 체크"로 지정합니다.
+# (경로 필터로 워크플로를 나누면, 건너뛴 워크플로가 필수 체크에서 '대기 중'으로 남아 PR이 막히는 문제가 생깁니다)
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'apps/web/**'
+              - 'protocol/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.nvmrc'
+              - '.github/workflows/ci.yml'
+            backend:
+              - 'backend/**'
+              - 'protocol/**'
+              - '.github/workflows/ci.yml'
+
+  web:
+    name: web
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v5 # package.json 의 packageManager 버전을 그대로 씁니다
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 타입 · 린트 · 포맷 · 테스트 · 빌드
+        run: pnpm verify
+
+  backend:
+    name: backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5 # Gradle Wrapper 검증 + 캐시
+      - name: 포맷 검사 · 빌드 · 테스트
+        # 윈도우에서 커밋하면 실행 권한이 빠질 수 있어 한 번 더 붙입니다
+        run: |
+          chmod +x gradlew
+          ./gradlew spotlessCheck build
+      # 2주차: Testcontainers(PostgreSQL) 통합 테스트도 이 단계에서 함께 돕니다 (러너에 Docker 기본 제공).
+
+  # contract: OpenAPI 생성 → TS 타입 재생성 → 차이가 있으면 실패 (2주차에 REST API가 생기면 추가)
+
+  ci-ok:
+    name: ci-ok
+    needs: [changes, web, backend]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: 필수 작업 결과 확인
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "실패하거나 취소된 작업이 있습니다: ${{ toJSON(needs) }}"
+          exit 1
+      - run: echo "CI 통과 (건너뛴 작업은 변경이 없어서입니다)"
