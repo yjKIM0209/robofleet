@@ -40,3 +40,11 @@
 - 감수할 점: 라이브 서버가 꺼져 있으면 방문자는 녹화만 봅니다(명령 · 알람 확인 불가). README에 로컬 실행 방법과
   시연 영상(GIF)을 함께 둬서 보완합니다.
 - 다시 볼 시점: 무료 조건이 다시 넓어지거나, 상시 라이브가 꼭 필요해질 때(그때 종량제 · 유료 VM 검토).
+
+## 보완 (2026-12-30, 0-6 연결 때)
+
+- Cloudflare 대시보드가 새 앱을 기본으로 **Workers**(정적 자산 + Workers Builds)로 만들게 바뀌었고, Pages는 "legacy Pages workflow" 링크로만 만들 수 있습니다.
+  종료 공지는 없고 기존 기능은 계속 지원됩니다.
+- **Pages를 유지합니다.** 우리 사이트는 정적 파일뿐이라 Pages로 충분하고, 저장소에 설정 파일이 필요 없으며, `robofleet.pages.dev` 주소와 PR 미리보기를 기본으로 줍니다.
+- Pages 종료가 공지되면 Workers로 옮깁니다. 빌드 결과(`apps/web/dist`)는 그대로이고, `wrangler.jsonc`에 `assets.directory: apps/web/dist` ·
+  `not_found_handling: single-page-application`을 두면 됩니다(약 1시간, 주소는 `*.workers.dev`로 바뀜). 그때 이 ADR을 새 ADR로 대체합니다.
