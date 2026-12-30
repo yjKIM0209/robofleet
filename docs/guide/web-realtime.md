@@ -17,8 +17,15 @@ WebSocket ─▶ fleet.worker.ts ─(transfer, 복사 없음)─▶ FleetBuffer(
 - **PixiJS 티커**가 `FleetBuffer`를 직접 읽어 그립니다. React를 거치지 않습니다.
 - **React**는 4Hz로 요약(선택 로봇 상세, 상태별 대수)만 구독합니다.
 
-**지금 상태 (1주차 진행 중)**: 서버 대신 목 피드(`src/mock/feed.ts`)가 티커 안에서 10Hz 프레임을 만들고, 메인 스레드에서 디코딩해
-`FleetBuffer`에 넣습니다 (`src/render/FleetCanvas.tsx`). Worker · WebSocket이 생기면 목 피드 자리만 바뀌고 `FleetBuffer` 아래는 그대로입니다.
+**지금 상태**: 서버 대신 Worker 안의 목 피드가 데이터 원천입니다. Worker가 10Hz 프레임을 만들어 디코딩하고, 필드별 배열을 복사 없이 넘깁니다.
+메인 스레드는 받은 배열을 `FleetBuffer`에 넣고 그리기만 합니다. 서버가 생기면 `PreviewSource` 자리에 WebSocket 수신이 들어가고, 나머지는 그대로입니다.
+
+| 파일 | 하는 일 |
+| :--- | :--- |
+| `worker/fleet.worker.ts` | Worker 진입점. `start` · `view` · `stop` 메시지를 받아 데이터 원천을 돌림 |
+| `worker/fleetSource.ts` | 미리보기 원천: 목 피드 → 바이너리 → `decodeTelemetry` → `postMessage(frame, transferList)`. 숨긴 탭이면 1Hz로 진행하며 최신 1개만 보관, 다시 보이면 `reset` + 지금 시각 프레임 |
+| `worker/messages.ts` | 메인 ↔ Worker 메시지 타입과 `transferList` |
+| `render/fleetWorker.ts` | 메인 쪽: Worker를 띄우고 프레임 · reset을 `FleetCanvas`에 전달. `visibilitychange`를 Worker에 알림 |
 
 | 파일 | 하는 일 |
 | :--- | :--- |
