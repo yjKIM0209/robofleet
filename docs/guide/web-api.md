@@ -8,8 +8,10 @@
 - **모든 REST 호출은 `src/api/client.ts`의 클라이언트를 거칩니다.** 컴포넌트 · 훅에서 `fetch`를 직접 부르지 않습니다.
   이유: 기본 주소 · 인증 헤더 · 타임아웃 · 오류 변환을 한 곳에서 바꿀 수 있어야 합니다.
 - **기본 주소는 `VITE_API_BASE`**, 경로는 `/api/v1/...` 상대 경로로 씁니다. 도메인 · IP를 코드에 쓰지 않습니다.
-- **타입은 생성물만 씁니다.** 백엔드 OpenAPI에서 `openapi-typescript`로 만든 `src/api/generated/`(손으로 고치지 않음)를 쓰고, 응답 타입을 손으로 쓰지 않습니다.
-  CI의 contract 검사가 생성물과 다르면 실패시킵니다 (설계서 12-3).
+- **타입은 생성물만 씁니다.** OpenAPI에서 `openapi-typescript`로 만든 `src/api/generated/`(손으로 고치지 않음)를 쓰고, 응답 타입을 손으로 쓰지 않습니다.
+  화면 코드에서는 `Schemas['Alarm']`처럼 씁니다 (`src/api/schema.ts`). WebSocket 이벤트 타입(`Schemas['WsEvent']`)도 같은 생성물에 있습니다.
+  - 원본: 2주차까지는 `protocol/openapi-v1.yaml`(초안, ADR 0015), 컨트롤러가 생기면 백엔드 springdoc 출력.
+  - 원본을 바꾸면 `pnpm api:gen`으로 다시 만들고 같은 PR에 넣습니다. `pnpm verify`의 `api:check`(2주차부터는 CI contract 작업)가 차이를 잡습니다 (설계서 12-3).
 
 ### 클라이언트가 하는 일
 
@@ -77,6 +79,15 @@ export const alarmKeys = {
 - 라이브 중 연결이 끊기면 5회 재시도 후 데모로 전환합니다. 종료 코드 4001(접속 상한)은 "데모 모드로 보기", 4002(30분 무조작)는
   "계속 보기"를 보여 줍니다 (화면설계서 M04).
 - 데모 모드에서는 REST를 부르지 않습니다. 이력 메뉴는 비활성입니다.
+
+## 7. 목 데이터 — 서버 없이 화면 만들기
+
+- `src/mock/`이 서버와 같은 타입 · 같은 바이트로 데이터를 만듭니다. 시드가 같으면 결과가 같아 테스트에 그대로 씁니다.
+  - `createMockFleet(map, { seed, robotCount, activeCount })` — 로봇 목록(`GET /robots` 모양) + 100ms마다 텔레메트리 프레임(`frame()`).
+    맵 위를 무작위로 걷지만 일방통행 · 짐 실은 로봇 선반 금지 · 한 칸 1대를 지킵니다 (규칙 위반 표시가 잘못 켜지지 않음).
+  - `createMockRecords(fleet, map)` — 알람 · 미션 · 명령 이력. 활성 알람은 텔레메트리 `FLAG_ALARM` 로봇과, 진행 중 미션은 짐 실은 운행 로봇과 맞춥니다.
+  - `mockPage` · `mockRobotDetail` · `mockMissionStats` — 페이지 · 상세 · 처리량 응답 모양.
+- 목 데이터는 개발 · 테스트 경로에서만 씁니다. 운영 화면의 로직이 목 데이터에 기대면 안 됩니다 (데모 모드는 목 데이터가 아니라 녹화 재생 — ADR 0010).
 
 ## 체크리스트
 

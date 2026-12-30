@@ -19,7 +19,7 @@
 
 - `apps/web/` — React 19 + Vite 7 + PixiJS 8 + TypeScript 5.9 (VS Code). 규칙: `apps/web/CLAUDE.md`
 - `backend/` — Java 21 + Spring Boot 4.1, Gradle 멀티모듈 `sim-core`(순수 Java) · `api`(Spring) (IntelliJ). 규칙: `backend/CLAUDE.md`
-- `protocol/` — 텔레메트리 바이너리 명세와 골든 샘플. Java 인코더와 TS 디코더가 함께 따릅니다.
+- `protocol/` — 통신 계약: 텔레메트리 바이너리 명세 · 골든 샘플, WebSocket 메시지, REST 초안(`openapi-v1.yaml`). Java와 TS가 함께 따릅니다.
 - `docs/` — 개발 가이드(`docs/guide/`), ADR, 벤치마크 결과, ERD, 세팅 가이드(`docs/setup.md`)
 - `.github/workflows/ci.yml` — 경로별 CI. 필수 체크는 `ci-ok` 하나입니다.
 
@@ -29,7 +29,8 @@
 | :--- | :--- |
 | 의존성 설치 | `pnpm install` |
 | 프론트 개발 서버 | `pnpm dev` (http://localhost:5173) |
-| 프론트 전체 검사 | `pnpm verify` (타입 · 린트 · 포맷 · 테스트 · 빌드) |
+| 프론트 전체 검사 | `pnpm verify` (API 타입 차이 · 타입 · 린트 · 포맷 · 테스트 · 빌드) |
+| REST 초안 → 프론트 타입 | `pnpm api:gen` (`protocol/openapi-v1.yaml` → `apps/web/src/api/generated/`) |
 | 로컬 DB | `pnpm db:up` / `pnpm db:down` (포트는 `.env`의 `PG_PORT`) |
 | 백엔드 실행 | `cd backend && ./gradlew :api:bootRun` (Windows: `gradlew.bat`, 먼저 `pnpm db:up`) |
 | 백엔드 실행 (DB 컨테이너 자동) | `cd backend && ./gradlew :api:bootTestRun` (Docker 필요) |

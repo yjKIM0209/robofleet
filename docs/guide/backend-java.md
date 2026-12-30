@@ -46,6 +46,9 @@ com.robofleet.api
   - 예상 못 한 예외는 500 + `detail`에 내부 메시지를 넣지 않습니다(로그에만, 추적 ID로 연결).
 - 명령 API는 `Idempotency-Key` 필수. 같은 키로 다시 오면 처음 결과를 그대로 돌려줍니다.
 - 컨트롤러에 OpenAPI 설명(springdoc)을 붙입니다. 프론트 타입이 여기서 생성됩니다 — API를 바꾸면 프론트 생성물도 같은 PR에서 갱신.
+  - 2주차까지의 기준은 `protocol/openapi-v1.yaml` 초안입니다(ADR 0015). 컨트롤러는 초안의 경로 · 상태 코드를 따르고, DTO(record) 이름을 초안 스키마 이름과 같게 둡니다
+    (`Alarm` · `Command` · `Mission` · `AlarmPage` …). 페이지 응답은 제네릭 대신 이름이 있는 record로 만들어 스키마 이름이 바뀌지 않게 합니다.
+  - REST에 안 나오는 WebSocket 메시지 DTO(`WsEvent` 등)는 `OpenApiCustomizer`로 components에 등록해 프론트가 같은 생성물에서 타입을 받게 합니다.
 
 ## 4. 데이터베이스 (설계서 10장)
 

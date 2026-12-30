@@ -18,3 +18,4 @@
 | [0012](0012-map-operation-rules.md) | 맵 운영: 동시 운행 상한 + 선반 아래 주차 + 일방통행 (설계서 6-5 · 6-6) | 채택 |
 | [0013](0013-history-table-excel.md) | 이력 표 TanStack Table + 엑셀은 서버 Apache POI | 채택 |
 | [0014](0014-static-first-hosting.md) | 공개 배포 = 정적 데모 상시 + 라이브 서버 선택 (무료 지속 운영) | 채택 |
+| [0015](0015-rest-contract-draft.md) | REST 계약 초안: 로봇은 코드로, 이벤트 payload는 REST 응답과 같은 모양 | 채택 |

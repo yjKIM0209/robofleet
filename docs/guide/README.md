@@ -31,7 +31,7 @@ RoboFleet이 끝난 뒤 공통 부분을 다음 프로젝트용 템플릿 저장
 | 구분 | 공통 (템플릿 후보) | 도메인 (RoboFleet 전용) |
 | :--- | :--- | :--- |
 | 백엔드 | `com.robofleet.api.common` — 인증 · 권한 · 오류 응답 · Idempotency · 엑셀 · 보관 정리 · 공개 데모 보호 · health | `realtime` · `command` · `alarm` · `mission` · `map` · `sim`, `sim-core` 전체 |
-| 프론트 | `src/api/client.ts` · `src/lib/` · `src/theme/` · `src/app/`(레이아웃 · 메뉴 틀) · `features/auth` | `render/` · `worker/` · `protocol/`, 그 밖의 `features/*` · `pages/*` |
+| 프론트 | `src/api/client.ts` · `src/api/schema.ts` · `src/lib/` · `src/theme/` · `src/app/`(레이아웃 · 메뉴 틀) · `features/auth` | `render/` · `worker/` · `protocol/` · `mock/`, 그 밖의 `features/*` · `pages/*` |
 | 저장소 | 설치 스크립트 · CI · `.editorconfig` 등 설정 · 공통 가이드 · 배포 스크립트 | 설계서 · 화면설계서 · 도메인 가이드 · 골든 샘플 |
 
 - **공통 코드는 도메인 코드를 import하지 않습니다.** 방향은 도메인 → 공통 한쪽뿐입니다. 공통 코드에 로봇 · 알람 같은 이름이 나오면 경계가 깨진 것입니다.
@@ -59,3 +59,4 @@ RoboFleet이 끝난 뒤 공통 부분을 다음 프로젝트용 템플릿 저장
 | 날짜 | 내용 |
 | :--- | :--- |
 | 2026-12-30 | 최초 작성 — 작업 흐름, React, 실시간 렌더링, API, 백엔드, 시뮬레이터 가이드, 재사용 경계(공통 · 도메인) |
+| 2026-12-30 | 0-5 반영 — `@/` · `@protocol/` 별칭, REST 초안 → 생성 타입(`Schemas`), 목 데이터(`src/mock/`), `lib/` · `mock/` 폴더 |

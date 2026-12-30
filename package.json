@@ -12,6 +12,7 @@
     "lint": "pnpm --filter @robofleet/web lint",
     "test": "pnpm --filter @robofleet/web test",
     "verify": "pnpm --filter @robofleet/web verify",
+    "api:gen": "pnpm --filter @robofleet/web api:gen",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f db"

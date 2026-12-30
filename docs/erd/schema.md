@@ -97,3 +97,9 @@ erDiagram
 | `robot_commands` 검사 | 설명만 있음 | `CHECK ((target = 'ROBOT') = (robot_id IS NOT NULL))` | 개별 명령은 로봇 필수, 전체 명령은 로봇 없음을 DB가 보장 |
 | `robot_state_1s` | ERD에 있음 | 만들지 않음 | 1차 범위 제외(P2), 리플레이는 녹화 파일로 (설계서 10장 · 13-3) |
 | 역할 · 심각도 · 상태 값 | 설명만 있음 | `CHECK` 제약 | 잘못된 값이 들어가지 않게 DB에서 막음 |
+
+## 다음 마이그레이션 예정
+
+| 버전 | 시기 | 내용 | 근거 |
+| :--- | :--- | :--- | :--- |
+| `V2` | 2주차 (명령 API) | `robot_commands`에 `sent_at` · `acked_at` 추가 | REST 초안의 명령 단계 시각 (H02 상세, ADR 0015) |
