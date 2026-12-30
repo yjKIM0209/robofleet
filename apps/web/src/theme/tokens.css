@@ -1,0 +1,25 @@
+/*
+ * 색 토큰 (화면설계서 4-1). 다크가 기본이고, <html data-theme="light">이면 라이트 값으로 바뀝니다.
+ * Tailwind 4 @theme 변수라 bg-surface · text-ink · border-line 같은 유틸리티로 씁니다. 컴포넌트에 색을 직접 쓰지 않습니다.
+ * 맵 · 로봇 · 알람처럼 도메인 색은 여기 두지 않고 src/render/palette.ts에 둡니다 (docs/guide/README.md 재사용 경계).
+ */
+@theme {
+  --color-page: #0b1018;
+  --color-surface: #121a26;
+  --color-line: #233041;
+  --color-ink: #e6edf5;
+  --color-muted: #9fb0c3;
+  --color-accent: #2dd4bf;
+  /* 안내 배지 (미리보기 데이터 · 데모 모드) */
+  --color-notice: #f59e0b;
+}
+
+[data-theme='light'] {
+  --color-page: #eef2f6;
+  --color-surface: #ffffff;
+  --color-line: #dce3eb;
+  --color-ink: #16202c;
+  --color-muted: #4a5a6c;
+  --color-accent: #0f766e;
+  --color-notice: #b45309;
+}

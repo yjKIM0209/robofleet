@@ -6,7 +6,6 @@ Java 21 + Spring Boot 4.1 서버가 로봇을 시뮬레이션해 WebSocket 바�
 
 공개 데모는 서버 없이도 녹화 재생(데모 모드)으로 항상 열리고, 라이브 서버가 켜져 있으면 실시간으로 연결됩니다 ([ADR 0014](docs/adr/0014-static-first-hosting.md)).
 
-> 현재 단계: **0단계 (준비 · 계약)** — 저장소 뼈대, 버전 고정, IDE 설정, CI, 통신 계약 · 목 데이터
 > 공개 주소: https://robofleet.pages.dev (개발 중 — `main`이 바뀔 때마다 자동 배포)
 
 ## 구조

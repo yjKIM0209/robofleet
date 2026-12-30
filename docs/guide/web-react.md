@@ -106,6 +106,8 @@ setFilter(prev => (prev === next ? prev : next));
 - 함수 컴포넌트 + 이름 있는 export(`export function AlarmList`). 파일 하나에 공개 컴포넌트 하나.
 - props 타입은 컴포넌트 옆에 `type Props = { … }`. `any` 금지, 모르는 값은 `unknown`으로 받고 좁힙니다.
 - 스타일은 Tailwind 유틸리티 + `theme/` 토큰(CSS 변수). 색 · 간격 값을 직접 쓰지 않습니다 (다크 · 라이트 테마가 깨짐).
+  토큰은 `src/theme/tokens.css`(Tailwind `@theme`)에 있고 `bg-page` · `bg-surface` · `border-line` · `text-ink` · `text-muted` · `text-accent` · `text-notice`로 씁니다.
+  `<html data-theme="light">`이면 라이트 값으로 바뀝니다. 로봇 상태 · 알람처럼 도메인 색은 `src/render/palette.ts`를 씁니다.
 - 사용자에게 보이는 문구는 한국어, 화면설계서의 문구를 그대로 씁니다.
 - 접근성: 버튼은 `<button>`, 아이콘만 있는 버튼은 `aria-label`, 키보드로 닫히는 패널은 Esc 처리 (화면설계서 M01 따라가기 해제 등).
 
