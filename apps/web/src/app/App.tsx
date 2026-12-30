@@ -1,4 +1,4 @@
-import { FleetCanvas } from '@/render/FleetCanvas';
+import { MonitorPage } from '@/pages/monitor/MonitorPage';
 
 export function App() {
   return (
@@ -15,9 +15,7 @@ export function App() {
         </div>
         <span className="text-xs text-muted">로봇 1,000대 · 동시 운행 100대</span>
       </header>
-      <main className="relative min-h-0 flex-1">
-        <FleetCanvas />
-      </main>
+      <MonitorPage />
     </div>
   );
 }

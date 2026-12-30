@@ -25,6 +25,12 @@ WebSocket ─▶ fleet.worker.ts ─(transfer, 복사 없음)─▶ FleetBuffer(
 | `render/mapLayer.ts` | 정적 맵: 바닥 · 선반 · 통과 전용 열(청록 점선) · 통행 방향 꺾쇠 · 스테이션 · 충전소. 선반 틀은 따로(`createRackFrames`) |
 | `render/robotLayer.ts` | 로봇 스프라이트 1,000개. 아틀라스 1장(채움 · 테두리 · 점선 · 방향선 없는 테두리) + `tint`. 선반 칸 위면 반투명 + 선반 틀 아래 레이어로 옮김 |
 | `render/palette.ts` | 맵 · 로봇 상태 · 알람 심각도 색의 **유일한 기준** (화면설계서 4장). 범례 · KPI 같은 DOM도 `cssColor()`로 같은 값을 씀 |
+| `render/viewport.ts` · `render/camera.ts` | 카메라: 맞춤 · 커서 기준 휠 줌(최대 1m당 80px, 최소 맞춤의 절반) · 드래그 이동(맵이 화면에 80px 이상 남게). 줌 · 이동 전에는 창 크기가 바뀌면 다시 맞춤 |
+| `render/fleetStats.ts` | 4Hz 요약 스토어: 상태별 대수 · 주차 · 규칙 위반(짐 실은 로봇이 선반 칸) · FPS · 지연 · 수신량. 상태줄(M01-7) · KPI 바(M01-2)가 구독 |
+| `render/mapController.ts` | 맵 도구 버튼(+ · − · 맞춤)이 카메라를 움직이는 창구 |
+
+- **React가 렌더 쪽 값을 읽는 창구는 두 개뿐입니다**: `fleetStats`(`useSyncExternalStore`, 250ms마다 값이 바뀔 때만 알림)와 `mapController`(명령).
+  컴포넌트가 `FleetBuffer`나 스프라이트를 직접 만지지 않습니다.
 
 ## 2. 절대 규칙
 
@@ -80,6 +86,8 @@ WebSocket ─▶ fleet.worker.ts ─(transfer, 복사 없음)─▶ FleetBuffer(
 ## 7. 성능 측정
 
 - FPS는 GPU 없는 CI에서 재지 않습니다. CI는 동작 확인만, 측정은 고정한 실제 PC의 Chrome에서 `apps/web/bench`로 합니다.
+- 빠른 확인은 상태줄로 합니다: 개발 서버에서는 항상, 배포 화면(미리보기 주소 포함)은 주소 끝에 `?debug=1`을 붙이면 FPS · 지연 · 수신량이 보입니다.
+  GPU 없는 환경(소프트웨어 렌더링)의 FPS는 화면 크기에 비례해 떨어지므로 성능 판단에 쓰지 않습니다.
 - 결과는 `docs/bench/`에 CSV로 남깁니다 (설계서 11장). 성능 예산을 깨는 PR은 측정값을 PR에 적습니다.
 - 성능 문제를 고칠 때도 [00-workflow.md](00-workflow.md) 2장처럼 먼저 잽니다 (Chrome Performance 패널, `robofleet` 지표).
 
