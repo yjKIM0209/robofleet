@@ -209,6 +209,8 @@ cd backend
 이슈 등록 → feat/<번호>-<요약> 브랜치 → 커밋 → push → PR → CI(ci-ok) 통과 → squash merge
 ```
 
+브랜치부터 병합까지는 `scripts/ship.ps1`(맥 `scripts/ship.sh`) 한 줄로 합니다 — 사용법은 `docs/guide/00-workflow.md` 5장.
+
 - **main에 직접 커밋하지 않습니다.** 모든 변경은 PR로 들어갑니다.
 - **PC를 바꾸기 전에 반드시 push**: 작업 중이어도 `git commit -m "wip: ..."` 후 `git push`. squash merge라 기록이 지저분해지지 않습니다.
 - **PC를 바꾼 뒤**: `git pull` → `pnpm install`(lock 파일이 바뀌었을 때) → Gradle은 알아서 맞춥니다.
@@ -335,3 +337,4 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 | 2026-12-30 | 백엔드가 DB(Flyway V1)에 연결 — `bootRun` 전에 `pnpm db:up`, 또는 `bootTestRun`. 백엔드 테스트는 Docker 필요(Testcontainers) |
 | 2026-12-30 | 마일스톤 명령의 PowerShell 따옴표 안내, 마감 시각 설명 정정(GitHub는 날짜만 저장) |
 | 2026-12-30 | Cloudflare Pages 연결(0-6) — 실제 설정값 기록: 저장소 루트에서 `pnpm build` → `apps/web/dist`, `PNPM_VERSION`, Node는 `.nvmrc`. 빌드 조건은 두지 않음 |
+| 2026-12-30 | `scripts/ship.ps1` · `ship.sh` 추가 — 검사 → PR → CI 대기 → 병합을 한 줄로 (7장, 작업 흐름 가이드 5장) |

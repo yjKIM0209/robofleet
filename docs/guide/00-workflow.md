@@ -54,3 +54,27 @@ AI가 만든 코드도 사람이 만든 코드도 같은 기준으로 봅니다.
   제목은 한국어로 "무엇을 했는지" 50자 안팎, 본문에는 이유와 설계서 근거.
   - 예: `feat(web): 텔레메트리 링 버퍼(FleetBuffer) 추가` / 본문 `설계서 8-1. 최근 스냅샷 3개 보관`
 - PR: 템플릿의 변경 요약 · 근거 · 스크린샷 또는 측정값 · 체크리스트를 채우고, `ci-ok` 통과 후 squash merge.
+
+### 한 번에 올리기 — `scripts/ship.ps1` (맥 `scripts/ship.sh`)
+
+검사 → 브랜치 → 커밋 → push → PR → CI 대기 → squash 병합 → `main` 최신화를 명령 하나로 합니다. `main`에서 변경을 만든 뒤 실행합니다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\ship.ps1 -Branch feat/14-map-layer -Message "feat(web): 맵 레이어" -Body "설계서 8-3. Closes #14"
+```
+```bash
+bash scripts/ship.sh --branch feat/14-map-layer --message "feat(web): 맵 레이어" --body "설계서 8-3. Closes #14"
+```
+
+| 동작 | 내용 | 이유 |
+| :--- | :--- | :--- |
+| 검사 범위 | 바뀐 파일로 정함: `apps/web` · `protocol` · lock 파일 → `pnpm verify`, `backend` · `protocol` → `gradlew spotlessCheck build`, 문서만 → 생략 | CI와 같은 기준. 필요 없는 검사로 기다리지 않음 |
+| 시작 전 확인 | 브랜치 · 커밋 메시지 · 검사 · 파일 목록을 보여 주고 `y`를 물음 (`-Yes`로 생략) | 엉뚱한 파일이 섞이지 않게 |
+| 멈추는 경우 | 로컬 검사 실패, `ci-ok` 실패, 다른 검사(Cloudflare Pages 빌드) 실패 → **병합하지 않고 멈춤** | 깨진 코드 · 깨진 공개 사이트가 `main`에 들어가지 않게 |
+| 다시 실행 | 고친 뒤 **같은 명령**을 다시 실행하면 같은 브랜치 · PR에서 이어감 | 중간 실패 뒤 수동 정리가 필요 없게 |
+| 막는 것 | `main`이 아닌 곳에서 시작, `main`이 원격보다 뒤처짐, 브랜치 이름 · 커밋 형식 위반, 커밋 이메일이 GitHub noreply가 아님 | 기록 · 개인 정보 실수 방지 (3장) |
+| `-NoMerge` | CI 통과 후 병합하지 않고 멈춤 | 화면 변경을 미리보기 주소로 먼저 보고 싶을 때 |
+
+- 이슈를 닫으려면 `-Body`에 `Closes #번호`를 넣습니다. 스크립트는 전역 git 설정을 바꾸지 않습니다.
+- 백엔드 검사는 Docker Desktop이 켜져 있어야 합니다(Testcontainers). 꺼져 있으면 시작 전에 멈춥니다.
+- `.ps1`은 영문(ASCII)으로만 씁니다. Windows PowerShell 5.1이 BOM 없는 UTF-8 파일의 한글을 잘못 읽습니다.
