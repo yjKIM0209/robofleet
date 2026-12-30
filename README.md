@@ -14,7 +14,7 @@ Java 21 + Spring Boot 4.1 서버가 로봇을 시뮬레이션해 WebSocket 바�
 robofleet/
 ├─ apps/web/        React 19 + Vite 7 + PixiJS 8 + TypeScript 5.9   (VS Code)
 ├─ backend/         Java 21 + Spring Boot 4.1, Gradle 멀티모듈          (IntelliJ)
-│  ├─ sim-core/     순수 Java 시뮬레이터 (그래프 · A* · 노드 예약 · 데드락)
+│  ├─ sim-core/     순수 Java 시뮬레이터 (그래프 · BFS 경로 · 노드 예약 · 규칙 검사)
 │  └─ api/          REST · WebSocket · JPA · Security
 ├─ protocol/        텔레메트리 바이너리 명세 + 골든 샘플 (Java · TS 공용)
 ├─ docs/            설계서 사본, ADR, 세팅 가이드, 벤치마크, ERD
