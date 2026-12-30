@@ -159,9 +159,13 @@ pnpm db:up                  # PostgreSQL 17 (Docker)
 pnpm dev                    # 프론트 http://localhost:5173
 
 cd backend
-./gradlew :api:bootRun      # 윈도우 PowerShell: .\gradlew.bat :api:bootRun
+./gradlew :api:bootRun      # 윈도우 PowerShell: .\gradlew.bat :api:bootRun  (먼저 pnpm db:up)
 # http://localhost:8080/actuator/health , http://localhost:8080/swagger-ui.html
 ```
+
+- 백엔드는 시작할 때 PostgreSQL에 연결하고 Flyway 마이그레이션을 적용합니다. `pnpm db:up`을 먼저 해 두세요.
+  DB를 따로 띄우기 싫으면 `./gradlew :api:bootTestRun` — Testcontainers가 PostgreSQL 컨테이너를 함께 띄웁니다.
+- 백엔드 테스트(`./gradlew build`)도 Testcontainers로 PostgreSQL을 띄우므로 **Docker Desktop이 켜져 있어야** 합니다.
 
 검사 명령: 프론트 `pnpm verify`, 백엔드 `cd backend && ./gradlew spotlessCheck build`.
 처음 Gradle을 실행하면 Gradle 9.8.2와 의존성을 내려받느라 몇 분 걸립니다.
@@ -311,4 +315,5 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 | 2026-12-24 | 설계서 원본 위치를 `00.설계서\01_RoboFleet`로 변경 (03 상세설계서 · 04 화면설계서) |
 | 2026-12-29 | 배포를 정적 데모 상시(Cloudflare Pages) + 라이브 서버 선택(Oracle 무료 VM)으로 변경 (ADR 0014). Vercel · 도메인 제거, 마일스톤 S · 0단계 마감일 조정, 한글 경로 문제 해결 항목 추가 |
 | 2026-12-29 | 윈도우 스크립트가 전역 git 설정(`pull.rebase` · `init.defaultBranch` · `core.autocrlf`)을 바꾸지 않게 변경 — 커밋 이메일(GitHub noreply) · `pull.rebase`는 이 저장소에만 적용 |
+| 2026-12-30 | 백엔드가 DB(Flyway V1)에 연결 — `bootRun` 전에 `pnpm db:up`, 또는 `bootTestRun`. 백엔드 테스트는 Docker 필요(Testcontainers) |
 | 2026-12-30 | 마일스톤 명령의 PowerShell 따옴표 안내, 마감 시각 설명 정정(GitHub는 날짜만 저장) |

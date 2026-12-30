@@ -31,7 +31,8 @@
 | 프론트 개발 서버 | `pnpm dev` (http://localhost:5173) |
 | 프론트 전체 검사 | `pnpm verify` (타입 · 린트 · 포맷 · 테스트 · 빌드) |
 | 로컬 DB | `pnpm db:up` / `pnpm db:down` (포트는 `.env`의 `PG_PORT`) |
-| 백엔드 실행 | `cd backend && ./gradlew :api:bootRun` (Windows: `gradlew.bat`) |
+| 백엔드 실행 | `cd backend && ./gradlew :api:bootRun` (Windows: `gradlew.bat`, 먼저 `pnpm db:up`) |
+| 백엔드 실행 (DB 컨테이너 자동) | `cd backend && ./gradlew :api:bootTestRun` (Docker 필요) |
 | 백엔드 검사 | `cd backend && ./gradlew spotlessCheck build` |
 | 백엔드 포맷 | `cd backend && ./gradlew spotlessApply` |
 | 맵 JSON 다시 만들기 | `cd backend && ./gradlew :sim-core:exportMap` (`protocol/maps/warehouse-v1.json`) |
