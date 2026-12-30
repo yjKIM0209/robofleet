@@ -11,6 +11,19 @@ spring:
       - optional:file:../.env[.properties]
       - optional:file:../../.env[.properties]
 
+  # DB 연결: 로컬은 .env 의 PG_* 값(docker-compose PostgreSQL), 라이브 서버는 환경 변수로 덮어씁니다.
+  datasource:
+    url: jdbc:postgresql://localhost:${PG_PORT:5432}/${PG_DB:robofleet}
+    username: ${PG_USER:robofleet}
+    password: ${PG_PASSWORD:robofleet}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 스키마는 Flyway만 바꾸고, Hibernate는 엔티티와 스키마가 맞는지 확인만 합니다
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+
 server:
   port: ${API_PORT:8080}
 

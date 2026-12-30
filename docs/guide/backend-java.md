@@ -50,7 +50,7 @@ com.robofleet.api
 ## 4. 데이터베이스 (설계서 10장)
 
 - 스키마 변경은 Flyway 마이그레이션(`V1__init.sql` …)으로만 합니다. 적용된 마이그레이션 파일은 고치지 않고 새 버전을 추가합니다.
-  ERD는 DBeaver로 추출해 `docs/erd/`에 둡니다. 라이브 서버 데이터는 데모 데이터라 시작할 때 시드로 다시 만듭니다.
+  스키마를 바꾸면 `docs/erd/schema.md`(ERD · 설계서와 다른 점)도 같은 PR에서 고칩니다. 라이브 서버 데이터는 데모 데이터라 시작할 때 시드로 다시 만듭니다.
 - `spring.jpa.open-in-view=false`. 지연 로딩은 트랜잭션 안에서만, 목록은 fetch join · DTO 조회로 N+1을 막습니다.
 - 트랜잭션은 service 메서드 단위. 조회는 `@Transactional(readOnly = true)`.
 - **틱 스레드는 DB를 기다리지 않습니다.** 알람 · 미션 · 명령 이벤트는 비동기 큐로 넘겨 별도 스레드가 묶어서 저장합니다.
@@ -85,6 +85,8 @@ com.robofleet.api
 - 단위 테스트: service · 인코더 · 규칙 (JUnit 5 + AssertJ).
 - 웹 계층: `@WebMvcTest` 슬라이스로 컨트롤러 · 오류 응답 형식 확인.
 - DB가 필요한 테스트는 Testcontainers(PostgreSQL 17). H2로 대신하지 않습니다 (SQL 방언 차이).
+  테스트 클래스에 `@SpringBootTest` + `@Import(TestcontainersConfiguration.class)`를 붙이면 컨테이너 하나를 테스트끼리 공유합니다.
+  데이터를 넣는 테스트는 `@Transactional`로 끝나면 되돌립니다. 로컬에서 DB 없이 앱을 띄울 때는 `./gradlew :api:bootTestRun`.
 - 골든 샘플: `TelemetryEncoder` 출력이 `protocol/golden/telemetry-*.bin`과 바이트 단위로 같아야 합니다 (`sim-core` 테스트).
   샘플이나 인코더를 바꾸면 `./gradlew :sim-core:exportTelemetryGolden`으로 골든 파일을 다시 만들어 같은 PR에 넣습니다.
 - 포맷은 Spotless(google-java-format AOSP, 4칸)가 정합니다. 손으로 맞추지 말고 `./gradlew spotlessApply`.
