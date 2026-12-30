@@ -1,11 +1,10 @@
 import { Application, Container } from 'pixi.js';
 import { useEffect, useRef } from 'react';
-import { createMockFeed } from '@/mock/feed';
 import { loadBundledMapV1, type WarehouseMapV1 } from '@/protocol/map';
-import { decodeTelemetry } from '@/protocol/telemetry';
 import { MapCamera } from './camera';
 import { FleetBuffer, createFleetSample } from './fleetBuffer';
 import { countFleet, fleetStats } from './fleetStats';
+import { startFleetWorker } from './fleetWorker';
 import { setMapController } from './mapController';
 import { createMapBase, createRackFrames } from './mapLayer';
 import { MAP_PALETTE, type MapPalette } from './palette';
@@ -21,7 +20,7 @@ const RATE_WINDOW_MS = 1000;
 const wallClock = () => performance.timeOrigin + performance.now();
 
 /**
- * 관제 맵 캔버스 (화면설계서 M01-3). 지금은 목 데이터(미리보기)로 그리고, 이후 Worker · WebSocket으로 바꿉니다.
+ * 관제 맵 캔버스 (화면설계서 M01-3). 데이터는 fleet.worker가 만들고(지금은 목 데이터, 이후 WebSocket) 디코딩해 넘깁니다.
  * React는 캔버스 자리만 만들고, 텔레메트리는 React 상태를 거치지 않고 티커가 FleetBuffer에서 직접 읽어 그립니다.
  * StrictMode에서 effect가 두 번 실행돼도 PixiJS 앱이 하나만 남도록 생성 · 해제를 짝지어 둡니다.
  */
@@ -85,9 +84,8 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
   const detachCamera = camera.attach();
   setMapController(camera);
 
-  const feed = createMockFeed(map, { ...PREVIEW, startTimeMs: wallClock() });
   const buffer = new FleetBuffer();
-  const sample = createFleetSample(feed.robots.length);
+  let sample = createFleetSample(PREVIEW.robotCount);
   const textures = createRobotTextures(app.renderer);
   const robots = new RobotLayer(map, textures, underRack, aboveRack);
 
@@ -98,14 +96,25 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
   let fps = 0;
   let bytesPerSec = 0;
 
+  // 프레임은 Worker 메시지로 오고(티커와 무관), 티커는 그리는 순간 FleetBuffer에서 보간해 읽습니다.
+  const worker = startFleetWorker(PREVIEW, {
+    onFrame(frame, bytes, receivedAtMs) {
+      if (frame.count > sample.x.length) sample = createFleetSample(frame.count);
+      buffer.push(frame, receivedAtMs);
+      windowBytes += bytes;
+    },
+    onReset: () => buffer.clear(), // 오래된 스냅샷과 보간하지 않음
+  });
+  const onVisibility = () => {
+    const visible = document.visibilityState === 'visible';
+    if (visible) buffer.clear();
+    worker.setVisible(visible);
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  if (document.visibilityState !== 'visible') worker.setVisible(false);
+
   const tick = () => {
     const now = wallClock();
-    const { frames, resynced } = feed.poll(now);
-    if (resynced) buffer.clear(); // 숨긴 탭이 다시 보임 — 오래된 스냅샷과 보간하지 않음
-    for (const frame of frames) {
-      buffer.push(decodeTelemetry(frame), now);
-      windowBytes += frame.byteLength;
-    }
     const drawn = buffer.sample(now, sample);
     if (drawn) robots.update(sample);
 
@@ -134,6 +143,8 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
 
   return () => {
     app.ticker.remove(tick);
+    document.removeEventListener('visibilitychange', onVisibility);
+    worker.stop();
     setMapController(null);
     detachCamera();
     fleetStats.reset();
