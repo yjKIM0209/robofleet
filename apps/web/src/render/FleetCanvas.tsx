@@ -3,13 +3,20 @@ import { useEffect, useRef } from 'react';
 import { createMockFeed } from '@/mock/feed';
 import { loadBundledMapV1, type WarehouseMapV1 } from '@/protocol/map';
 import { decodeTelemetry } from '@/protocol/telemetry';
+import { MapCamera } from './camera';
 import { FleetBuffer, createFleetSample } from './fleetBuffer';
+import { countFleet, fleetStats } from './fleetStats';
+import { setMapController } from './mapController';
 import { createMapBase, createRackFrames } from './mapLayer';
 import { MAP_PALETTE, type MapPalette } from './palette';
 import { RobotLayer, createRobotTextures } from './robotLayer';
 
-/** 맵 둘레 여백(m) */
-const FIT_MARGIN_M = 1;
+/** 미리보기(목 데이터) 규모: 보유 1,000대 · 동시 운행 상한 100대 (설계서 6-6 기본값) */
+const PREVIEW = { robotCount: 1000, activeCount: 100 };
+/** React에 요약을 넘기는 주기 (설계서 8-1: 4Hz) */
+const STATS_INTERVAL_MS = 250;
+/** FPS · 수신량을 재는 구간 */
+const RATE_WINDOW_MS = 1000;
 /** 로컬 시계(epoch ms, 밀리초 아래까지) */
 const wallClock = () => performance.timeOrigin + performance.now();
 
@@ -65,7 +72,7 @@ export function FleetCanvas() {
   return <div ref={hostRef} className="absolute inset-0" />;
 }
 
-/** 맵 · 로봇 레이어를 붙이고 티커를 돌립니다. 해제 함수를 돌려줍니다. */
+/** 맵 · 로봇 레이어와 카메라를 붙이고 티커를 돌립니다. 해제 함수를 돌려줍니다. */
 function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette): () => void {
   // 그리는 순서 = 의미: 바닥 · 선반 → 선반 아래 로봇(반투명) → 선반 틀 → 통로 위 로봇 (설계서 8-3)
   const world = new Container();
@@ -74,36 +81,62 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
   world.addChild(createMapBase(map, palette), underRack, createRackFrames(map, palette), aboveRack);
   app.stage.addChild(world);
 
-  const fit = () => {
-    const { width, height } = app.screen;
-    const scale = Math.min(
-      width / (map.width + FIT_MARGIN_M * 2),
-      height / (map.height + FIT_MARGIN_M * 2),
-    );
-    world.scale.set(scale);
-    world.position.set((width - map.width * scale) / 2, (height - map.height * scale) / 2);
-  };
-  fit();
-  app.renderer.on('resize', fit);
+  const camera = new MapCamera(app, world, { width: map.width, height: map.height });
+  const detachCamera = camera.attach();
+  setMapController(camera);
 
-  const feed = createMockFeed(map, { startTimeMs: wallClock() });
+  const feed = createMockFeed(map, { ...PREVIEW, startTimeMs: wallClock() });
   const buffer = new FleetBuffer();
   const sample = createFleetSample(feed.robots.length);
   const textures = createRobotTextures(app.renderer);
   const robots = new RobotLayer(map, textures, underRack, aboveRack);
 
+  let nextStatsAt = 0;
+  let windowStart = wallClock();
+  let windowFrames = 0;
+  let windowBytes = 0;
+  let fps = 0;
+  let bytesPerSec = 0;
+
   const tick = () => {
     const now = wallClock();
     const { frames, resynced } = feed.poll(now);
     if (resynced) buffer.clear(); // 숨긴 탭이 다시 보임 — 오래된 스냅샷과 보간하지 않음
-    for (const frame of frames) buffer.push(decodeTelemetry(frame), now);
-    if (buffer.sample(now, sample)) robots.update(sample);
+    for (const frame of frames) {
+      buffer.push(decodeTelemetry(frame), now);
+      windowBytes += frame.byteLength;
+    }
+    const drawn = buffer.sample(now, sample);
+    if (drawn) robots.update(sample);
+
+    windowFrames++;
+    if (now - windowStart >= RATE_WINDOW_MS) {
+      const seconds = (now - windowStart) / 1000;
+      fps = Math.round(windowFrames / seconds);
+      bytesPerSec = windowBytes / seconds;
+      windowStart = now;
+      windowFrames = 0;
+      windowBytes = 0;
+    }
+    if (drawn && now >= nextStatsAt) {
+      nextStatsAt = now + STATS_INTERVAL_MS;
+      fleetStats.publish({
+        ...countFleet(sample, map),
+        source: 'preview',
+        fps,
+        staleMs: Math.round(sample.staleMs / 10) * 10,
+        bytesPerSec: Math.round(bytesPerSec / 1024) * 1024,
+        maxActive: PREVIEW.activeCount,
+      });
+    }
   };
   app.ticker.add(tick);
 
   return () => {
     app.ticker.remove(tick);
-    app.renderer.off('resize', fit);
+    setMapController(null);
+    detachCamera();
+    fleetStats.reset();
     robots.destroy();
     textures.atlas.destroy(true);
   };
