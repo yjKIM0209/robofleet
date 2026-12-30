@@ -25,3 +25,13 @@ tasks.register<JavaExec>("exportMap") {
     mainClass.set("com.robofleet.sim.map.MapExport")
     args(rootProject.file("../protocol/maps/warehouse-v1.json").absolutePath)
 }
+
+// 텔레메트리 골든 샘플 다시 만들기: cd backend && ./gradlew :sim-core:exportTelemetryGolden
+// 샘플(테스트 코드 TelemetryGoldenSamples)이나 인코더를 바꿨다면 실행해서 protocol/golden/ 을 같은 PR에 넣습니다.
+tasks.register<JavaExec>("exportTelemetryGolden") {
+    group = "robofleet"
+    description = "텔레메트리 골든 샘플(protocol/golden/telemetry-*)을 다시 만듭니다"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.robofleet.sim.protocol.TelemetryGoldenExport")
+    args(rootProject.file("../protocol/golden").absolutePath)
+}
