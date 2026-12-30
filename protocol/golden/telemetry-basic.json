@@ -1,0 +1,15 @@
+{
+  "description": "로봇 3대: 짐 실은 이동 · 선반 아래 대기 · 장애(활성 알람)",
+  "magic": 21062,
+  "version": 1,
+  "type": 1,
+  "tick": 123456,
+  "serverTimeMs": 1798596000123,
+  "count": 3,
+  "bytes": 68,
+  "robots": [
+    { "robotIndex": 0, "x": 12.5, "y": 3.5, "headingRaw": 15708, "battery": 87, "status": 1, "flags": 1 },
+    { "robotIndex": 1, "x": 30.5, "y": 20.5, "headingRaw": 0, "battery": 100, "status": 0, "flags": 0 },
+    { "robotIndex": 999, "x": 0.5, "y": 39.5, "headingRaw": -15708, "battery": 16, "status": 6, "flags": 2 }
+  ]
+}

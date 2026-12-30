@@ -1,0 +1,16 @@
+{
+  "description": "경곗값: u32 최대 틱 · u16 최대 번호 · heading ±π와 정규화 · 배터리 0 · 모든 flags",
+  "magic": 21062,
+  "version": 1,
+  "type": 1,
+  "tick": 4294967295,
+  "serverTimeMs": 1798596000999,
+  "count": 4,
+  "bytes": 84,
+  "robots": [
+    { "robotIndex": 65535, "x": 59.75, "y": 39.75, "headingRaw": 31416, "battery": 0, "status": 7, "flags": 7 },
+    { "robotIndex": 2, "x": 0.0, "y": 0.0, "headingRaw": -31416, "battery": 100, "status": 0, "flags": 0 },
+    { "robotIndex": 3, "x": 25.125, "y": 10.375, "headingRaw": -15708, "battery": 50, "status": 5, "flags": 4 },
+    { "robotIndex": 4, "x": 41.5, "y": 8.5, "headingRaw": 1000, "battery": 64, "status": 3, "flags": 0 }
+  ]
+}

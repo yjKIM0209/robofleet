@@ -1,0 +1,49 @@
+# WebSocket v1
+
+실시간 채널의 메시지 규칙입니다. 설계서 7-2 · 7-3 · 13-3, ADR 0002.
+
+## 연결
+
+- 주소: `{VITE_WS_URL}?ticket=<1회용 티켓>` (예: `wss://<라이브 서버>/ws/fleet?ticket=…`). 티켓은 `POST /api/v1/ws-ticket`으로 받고 30초 동안 한 번만 쓸 수 있습니다.
+  URL에 JWT를 넣지 않습니다.
+- 프레임 구분: **바이너리 프레임 = 텔레메트리 스냅샷**([`telemetry-v1.md`](telemetry-v1.md)), **텍스트 프레임 = JSON 메시지**.
+- 연결 유지: 서버가 15초마다 ping. 끊기면 클라이언트가 1초 → 2초 → 4초 … 최대 30초 간격으로 다시 연결하고, 5회 실패하면 데모 모드로 전환합니다 (ADR 0014).
+
+## 서버 → 클라이언트 이벤트 (JSON)
+
+모든 이벤트는 같은 봉투를 씁니다. `seq`는 1씩 늘어나며, 건너뛰면 클라이언트가 REST로 다시 맞춥니다 (설계서 7-3).
+
+```json
+{ "type": "ALARM_RAISED", "seq": 1842, "ts": 1796712345678, "payload": { } }
+```
+
+| `type` | 언제 | `payload` 주요 필드 (초안 — 0-5 REST 초안에서 DTO와 함께 확정) |
+| :--- | :--- | :--- |
+| `HELLO` | 연결 직후 한 번 | `protocolVersion`(1), `tickHz`(10), `seq`(현재 순번), `robotCount`, `publicDemo` |
+| `ALARM_RAISED` | 알람 발생 | `alarmId`, `alarmType`, `severity`, `robotCode`, `relatedRobots`, `detail` |
+| `ALARM_UPDATED` | 확인 · 해소 | `alarmId`, `status`(`ACKED` · `CLEARED`), `ackedBy`, `at` |
+| `COMMAND_UPDATED` | 명령 상태 변화 | `commandId`, `robotCode`, `type`, `status`(`SENT` · `ACKED` · `DONE` · `FAILED` · `TIMEOUT` · `REJECTED`), `reason` |
+| `MISSION_UPDATED` | 미션 상태 변화 (수동 · 업로드 미션만) | `missionId`, `status`, `robotCode` |
+| `FLEET_RESET` | 로봇 수가 바뀜 | `robotCount` → 클라이언트는 `GET /robots`를 다시 조회 |
+| `SIM_STATE` | 시뮬레이터 상태 변화 | `stopped`, `scenario`, `stressMode`, `maxActive`, `publicDemo`, `revertAt` |
+
+## 클라이언트 → 서버 제어 메시지 (JSON)
+
+| 메시지 | 의미 |
+| :--- | :--- |
+| `{"type":"VIEW","visible":false}` | 탭이 숨겨짐 → 이 세션만 1Hz로 보냄 |
+| `{"type":"VIEW","visible":true}` | 다시 보임 → 10Hz로 돌아가고 다음 전체 프레임부터 |
+| `{"type":"ACTIVE"}` | 사용자 조작 알림 (1분에 최대 1번). 30분 동안 없으면 서버가 종료 코드 4002로 끊음 |
+
+## 종료 코드
+
+| 코드 | 의미 | 화면 동작 (화면설계서 M04) |
+| :-: | :--- | :--- |
+| `4001` | 동시 접속 상한(20명) 초과 | "라이브 접속자가 많습니다 · 데모 모드로 보기" |
+| `4002` | 30분 무조작 | "연결을 쉬는 중입니다 · 계속 보기" |
+| 그 밖 | 네트워크 끊김 등 | 재접속 (최대 5회) → 데모 모드 |
+
+## 변경 규칙
+
+- 이벤트 · 필드를 추가하는 것은 하위 호환입니다. 클라이언트는 모르는 `type`을 무시합니다.
+- 필드를 빼거나 의미를 바꾸면 `HELLO.protocolVersion`을 올리고 이 문서에 v2를 씁니다.

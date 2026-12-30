@@ -109,6 +109,7 @@ setFilter(prev => (prev === next ? prev : next));
 ## 8. 테스트
 
 - 순수 함수(보간 · 디코더 · 포맷터 · 셀렉터)는 Vitest 단위 테스트 (`*.test.ts`, 같은 폴더).
+- 테스트 파일은 `tsconfig.test.json`(Node 타입 포함)으로 검사합니다. 골든 파일을 `node:fs`로 읽는 것은 테스트에서만 하고, 앱 코드는 `tsconfig.app.json`(Node 타입 없음)이라 Node API를 쓸 수 없습니다.
 - 컴포넌트는 사용자 동작 기준으로 필요한 것만 테스트합니다. 렌더링 성능은 테스트가 아니라 벤치마크(`apps/web/bench`)로 잽니다.
 
 ## 체크리스트

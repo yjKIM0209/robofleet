@@ -25,7 +25,8 @@
 
 ```text
 com.robofleet.api
-├─ realtime/   FleetWebSocketHandler, SessionRegistry, TelemetryEncoder, TelemetryBroadcaster
+├─ realtime/   FleetWebSocketHandler, SessionRegistry, TelemetryBroadcaster
+│              (인코더는 녹화기도 같이 쓰도록 sim-core의 com.robofleet.sim.protocol.TelemetryEncoder)
 ├─ command/  alarm/  mission/  map/  auth/  export/
 ├─ sim/        SimulationRunner — 스케줄러와 sim-core를 잇는 유일한 곳
 └─ common/     인증 · 권한 · 오류 응답 · Idempotency · 엑셀 · 보관 정리 · 공개 데모 보호 · health (템플릿 후보)
@@ -84,7 +85,8 @@ com.robofleet.api
 - 단위 테스트: service · 인코더 · 규칙 (JUnit 5 + AssertJ).
 - 웹 계층: `@WebMvcTest` 슬라이스로 컨트롤러 · 오류 응답 형식 확인.
 - DB가 필요한 테스트는 Testcontainers(PostgreSQL 17). H2로 대신하지 않습니다 (SQL 방언 차이).
-- 골든 샘플: `TelemetryEncoder` 출력이 `protocol/golden/*.bin`과 바이트 단위로 같아야 합니다.
+- 골든 샘플: `TelemetryEncoder` 출력이 `protocol/golden/telemetry-*.bin`과 바이트 단위로 같아야 합니다 (`sim-core` 테스트).
+  샘플이나 인코더를 바꾸면 `./gradlew :sim-core:exportTelemetryGolden`으로 골든 파일을 다시 만들어 같은 PR에 넣습니다.
 - 포맷은 Spotless(google-java-format AOSP, 4칸)가 정합니다. 손으로 맞추지 말고 `./gradlew spotlessApply`.
 
 ## 체크리스트

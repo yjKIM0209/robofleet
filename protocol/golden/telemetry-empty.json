@@ -1,0 +1,11 @@
+{
+  "description": "로봇 0대 (헤더만)",
+  "magic": 21062,
+  "version": 1,
+  "type": 1,
+  "tick": 0,
+  "serverTimeMs": 1798596000000,
+  "count": 0,
+  "bytes": 20,
+  "robots": []
+}

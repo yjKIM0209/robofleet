@@ -35,6 +35,7 @@
 | 백엔드 검사 | `cd backend && ./gradlew spotlessCheck build` |
 | 백엔드 포맷 | `cd backend && ./gradlew spotlessApply` |
 | 맵 JSON 다시 만들기 | `cd backend && ./gradlew :sim-core:exportMap` (`protocol/maps/warehouse-v1.json`) |
+| 텔레메트리 골든 샘플 다시 만들기 | `cd backend && ./gradlew :sim-core:exportTelemetryGolden` (`protocol/golden/`) |
 
 ## 공통 규칙
 
