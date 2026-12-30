@@ -13,9 +13,18 @@ WebSocket ─▶ fleet.worker.ts ─(transfer, 복사 없음)─▶ FleetBuffer(
 
 - **Worker**: 소켓 수신 → 바이너리 디코딩 → 필드별 배열(`x` · `y` · `heading`은 `Float32Array`, `battery` · `status` · `flags`는
   `Uint8Array`)로 바꿔 `postMessage(msg, [buffers])`로 넘깁니다. 메인 스레드에서 디코딩하지 않습니다.
-- **FleetBuffer**: 최근 스냅샷 3개만 보관합니다. 늘리지 않습니다.
+- **FleetBuffer** (`src/render/fleetBuffer.ts`): 최근 스냅샷 3개만 보관합니다. 늘리지 않습니다. 보간 결과는 미리 만든 `FleetSample`에 씁니다.
 - **PixiJS 티커**가 `FleetBuffer`를 직접 읽어 그립니다. React를 거치지 않습니다.
 - **React**는 4Hz로 요약(선택 로봇 상세, 상태별 대수)만 구독합니다.
+
+**지금 상태 (1주차 진행 중)**: 서버 대신 목 피드(`src/mock/feed.ts`)가 티커 안에서 10Hz 프레임을 만들고, 메인 스레드에서 디코딩해
+`FleetBuffer`에 넣습니다 (`src/render/FleetCanvas.tsx`). Worker · WebSocket이 생기면 목 피드 자리만 바뀌고 `FleetBuffer` 아래는 그대로입니다.
+
+| 파일 | 하는 일 |
+| :--- | :--- |
+| `render/mapLayer.ts` | 정적 맵: 바닥 · 선반 · 통과 전용 열(청록 점선) · 통행 방향 꺾쇠 · 스테이션 · 충전소. 선반 틀은 따로(`createRackFrames`) |
+| `render/robotLayer.ts` | 로봇 스프라이트 1,000개. 아틀라스 1장(채움 · 테두리 · 점선 · 방향선 없는 테두리) + `tint`. 선반 칸 위면 반투명 + 선반 틀 아래 레이어로 옮김 |
+| `render/palette.ts` | 맵 · 로봇 상태 · 알람 심각도 색의 **유일한 기준** (화면설계서 4장). 범례 · KPI 같은 DOM도 `cssColor()`로 같은 값을 씀 |
 
 ## 2. 절대 규칙
 

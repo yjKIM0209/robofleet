@@ -51,8 +51,8 @@ export type MockFleet = {
   step(): void;
   /** 현재 스냅샷. 객체를 재사용하므로 다음 step() 전까지만 유효합니다 */
   telemetry(): readonly RobotTelemetryInput[];
-  /** 현재 스냅샷을 바이너리 v1 프레임으로 */
-  frame(): ArrayBuffer;
+  /** 현재 스냅샷을 바이너리 v1 프레임으로. serverTimeMs를 주면 그 시각을 헤더에 씁니다 (실시간 피드용) */
+  frame(serverTimeMs?: number): ArrayBuffer;
   /** 로봇별 현재 노드와 예약한 다음 노드(-1 = 없음)의 복사본 (테스트 · 규칙 검사용) */
   nodes(): { node: Int32Array; target: Int32Array };
   /** 장애(ERROR) 로봇의 고장 부위, 아니면 null */
@@ -276,7 +276,8 @@ export function createMockFleet(map: WarehouseMapV1, options: MockFleetOptions =
       }
     },
     telemetry,
-    frame: () => encodeTelemetry(tick, startTimeMs + tick * TICK_MS, telemetry()),
+    frame: (serverTimeMs = startTimeMs + tick * TICK_MS) =>
+      encodeTelemetry(tick, serverTimeMs, telemetry()),
     nodes: () => ({ node: node.slice(), target: target.slice() }),
     faultOf: (index) => fault[index] ?? null,
   };

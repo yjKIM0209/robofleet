@@ -48,6 +48,7 @@
 - 줄바꿈은 LF, 인코딩은 UTF-8 (`.editorconfig`, `.gitattributes`). 윈도우와 맥 양쪽에서 작업합니다.
 - `.env`는 커밋하지 않습니다. 새 값이 생기면 `.env.example`에 설명과 함께 추가합니다.
 - 브랜치는 `feat/<이슈번호>-<요약>`, 커밋 메시지는 Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:` …), PR은 squash merge.
+- 커밋 메시지 · PR · 이슈 제목 · 화면 문구에는 일정 표현(몇 주차 · 단계 번호 · "개발 중" 기간)을 쓰지 않습니다. 일정은 `docs/roadmap.md`와 마일스톤에만 둡니다.
 - 작업을 마치기 전에 바꾼 쪽의 검사 명령(`pnpm verify` 또는 `./gradlew spotlessCheck build`)을 실행합니다.
 - 작업을 넘길 때는 `scripts/ship` 한 줄(브랜치 · 커밋 제목 · `Closes #이슈`)을 함께 줍니다.
 

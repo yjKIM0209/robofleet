@@ -73,3 +73,12 @@ export function parseMapV1(text: string): WarehouseMapV1 {
   }
   return map;
 }
+
+/**
+ * 저장소의 기본 맵(protocol/maps/warehouse-v1.json)을 번들에서 읽습니다. 서버 없이 여는 미리보기 · 데모 화면용이고,
+ * 라이브 모드는 GET /api/v1/maps/current를 씁니다. 별도 청크로 나뉘어 첫 화면 번들을 키우지 않습니다.
+ */
+export async function loadBundledMapV1(): Promise<WarehouseMapV1> {
+  const mod = await import('@protocol/maps/warehouse-v1.json?raw');
+  return parseMapV1(mod.default);
+}
