@@ -30,6 +30,7 @@
 | 의존성 설치 | `pnpm install` |
 | 프론트 개발 서버 | `pnpm dev` (http://localhost:5173) |
 | 프론트 전체 검사 | `pnpm verify` (API 타입 차이 · 타입 · 린트 · 포맷 · 테스트 · 빌드) |
+| 변경 올리기 (검사 → PR → CI → 병합) | `powershell -ExecutionPolicy Bypass -File scripts\ship.ps1 -Branch <종류>/<이슈>-<요약> -Message "<커밋 제목>" -Body "... Closes #<이슈>"` (맥 `bash scripts/ship.sh --branch … --message … --body …`) |
 | REST 초안 → 프론트 타입 | `pnpm api:gen` (`protocol/openapi-v1.yaml` → `apps/web/src/api/generated/`) |
 | 로컬 DB | `pnpm db:up` / `pnpm db:down` (포트는 `.env`의 `PG_PORT`) |
 | 백엔드 실행 | `cd backend && ./gradlew :api:bootRun` (Windows: `gradlew.bat`, 먼저 `pnpm db:up`) |
@@ -48,6 +49,7 @@
 - `.env`는 커밋하지 않습니다. 새 값이 생기면 `.env.example`에 설명과 함께 추가합니다.
 - 브랜치는 `feat/<이슈번호>-<요약>`, 커밋 메시지는 Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:` …), PR은 squash merge.
 - 작업을 마치기 전에 바꾼 쪽의 검사 명령(`pnpm verify` 또는 `./gradlew spotlessCheck build`)을 실행합니다.
+- 작업을 넘길 때는 `scripts/ship` 한 줄(브랜치 · 커밋 제목 · `Closes #이슈`)을 함께 줍니다.
 
 ## 문서 갱신 규칙
 
