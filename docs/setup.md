@@ -236,9 +236,26 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 
 | 대상 | 방식 | 트리거 |
 | :--- | :--- | :--- |
-| 웹 (상시) | Cloudflare Pages Git 연동 — 루트 디렉터리 `apps/web`, 빌드 `pnpm build`, 출력 `dist`, 빌드 경로 조건 `apps/web/**` · `protocol/**`. 주소 `robofleet.pages.dev` | PR마다 미리보기 URL, `main` 푸시 시 운영 배포 (0단계에 연결) |
+| 웹 (상시) | Cloudflare Pages Git 연동 (아래 설정값). 주소 https://robofleet.pages.dev | PR마다 미리보기 URL, `main` 푸시 시 운영 배포 (2026-12-30 연결) |
 | 라이브 서버 (선택) | `deploy.yml`(수동 실행): arm64 러너에서 jar → `linux/arm64` 이미지 → GHCR → SSH로 VM에서 `docker compose pull && up -d` → 헬스 체크 | 4주차, 필요할 때만 |
 
+**Cloudflare Pages 설정값** (대시보드 Workers & Pages → `robofleet` → Settings에서 바꿈)
+
+| 항목 | 값 | 이유 |
+| :--- | :--- | :--- |
+| 만든 경로 | 계정 홈 **Create app** → 아래 **Continue to Pages** → Import an existing Git repository | 대시보드 기본 버튼은 Workers로 만듦. Pages는 "legacy" 링크로만 들어감 (ADR 0014 보완) |
+| GitHub 권한 | 앱 "Cloudflare Workers and Pages", 개인 계정 · `robofleet` 저장소만 | 다른 저장소에는 접근하지 않게 |
+| Production branch | `main` | 그 밖의 브랜치 · PR은 미리보기 배포 |
+| Framework preset | None | |
+| Build command | `pnpm build` | 루트 스크립트가 `apps/web`만 빌드 |
+| Build output directory | `apps/web/dist` | |
+| Root directory | 비워 둠 (저장소 루트) | pnpm 작업 공간 · 잠금 파일이 루트에 있어 루트에서 설치해야 함 |
+| 환경 변수 | `PNPM_VERSION` = `10.34.10` | 빌드 이미지 기본 pnpm(10.11)이 아니라 `package.json`의 `packageManager`와 같은 버전 |
+| Node | 따로 지정 안 함 | 빌드 이미지가 루트 `.nvmrc`(24)를 읽음. `engine-strict`라 24가 아니면 설치가 멈춤 |
+| 빌드 조건 | 지정 안 함 (모든 push 빌드) | 무료 한도(월 500회) 안. 빌드가 많아지면 Settings → Build watch paths에서 `apps/web` · `protocol` 등으로 좁힘 |
+
+- **pnpm 버전을 올리면**(`packageManager` 변경 — Renovate PR 포함) Pages 환경 변수 `PNPM_VERSION`도 같은 값으로 바꿉니다.
+- 하위 주소(`/history/alarms` 등)로 바로 들어가도 앱이 열립니다 (`404.html`이 없으면 Pages가 SPA로 처리). `404.html`을 추가하지 않습니다.
 - Pages 환경 변수: 라이브 서버가 없으면 `VITE_API_BASE` · `VITE_WS_URL`을 **비워 둡니다** → 화면이 바로 데모 모드로 열립니다.
   라이브 서버를 만들면 `https://<이름>.duckdns.org` 같은 주소를 넣고 다시 배포합니다.
 - 녹화 파일(`apps/web/public/demo/*.bin`)은 파일당 25MiB 이하로 유지합니다 (Pages 무료 제한).
@@ -317,3 +334,4 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 | 2026-12-29 | 윈도우 스크립트가 전역 git 설정(`pull.rebase` · `init.defaultBranch` · `core.autocrlf`)을 바꾸지 않게 변경 — 커밋 이메일(GitHub noreply) · `pull.rebase`는 이 저장소에만 적용 |
 | 2026-12-30 | 백엔드가 DB(Flyway V1)에 연결 — `bootRun` 전에 `pnpm db:up`, 또는 `bootTestRun`. 백엔드 테스트는 Docker 필요(Testcontainers) |
 | 2026-12-30 | 마일스톤 명령의 PowerShell 따옴표 안내, 마감 시각 설명 정정(GitHub는 날짜만 저장) |
+| 2026-12-30 | Cloudflare Pages 연결(0-6) — 실제 설정값 기록: 저장소 루트에서 `pnpm build` → `apps/web/dist`, `PNPM_VERSION`, Node는 `.nvmrc`. 빌드 조건은 두지 않음 |
