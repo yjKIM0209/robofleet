@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   FLAG_LOADED,
   HEADING_SCALE,
+  ROBOT_STATUS_NAMES,
+  RobotStatusCode,
   TelemetryDecodeError,
   decodeTelemetry,
   encodeTelemetry,
@@ -91,5 +93,11 @@ describe('텔레메트리 v1 레이아웃', () => {
     v2[2] = 2;
     expect(() => decodeTelemetry(v2)).toThrow(TelemetryDecodeError);
     expect(() => decodeTelemetry(new ArrayBuffer(4))).toThrow(TelemetryDecodeError);
+  });
+
+  it('상태 코드 0~7과 이름이 설계서 6-2 순서와 같다', () => {
+    expect(ROBOT_STATUS_NAMES).toHaveLength(8);
+    ROBOT_STATUS_NAMES.forEach((name, code) => expect(RobotStatusCode[name]).toBe(code));
+    expect(RobotStatusCode.ERROR).toBe(6);
   });
 });

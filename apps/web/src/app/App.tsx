@@ -1,4 +1,4 @@
-import { FleetCanvas } from '../render/FleetCanvas';
+import { FleetCanvas } from '@/render/FleetCanvas';
 
 export function App() {
   const apiBase = import.meta.env.VITE_API_BASE ?? '미설정';

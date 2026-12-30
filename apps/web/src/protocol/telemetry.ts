@@ -16,6 +16,30 @@ export const FLAG_ALARM = 1 << 1;
 /** flags bit2: 처리 중인 명령 있음 */
 export const FLAG_COMMAND = 1 << 2;
 
+/** status 바이트 값 (설계서 6-2). 짐 여부는 상태가 아니라 FLAG_LOADED입니다. */
+export const RobotStatusCode = {
+  IDLE: 0,
+  MOVING: 1,
+  LOADING: 2,
+  CHARGING: 3,
+  PAUSED: 4,
+  WAITING: 5,
+  ERROR: 6,
+  OFFLINE: 7,
+} as const;
+export type RobotStatusName = keyof typeof RobotStatusCode;
+/** status 코드 → 이름 (배열 위치 = 코드) */
+export const ROBOT_STATUS_NAMES: readonly RobotStatusName[] = [
+  'IDLE',
+  'MOVING',
+  'LOADING',
+  'CHARGING',
+  'PAUSED',
+  'WAITING',
+  'ERROR',
+  'OFFLINE',
+];
+
 /** 로봇 수에 따른 스냅샷 한 프레임의 크기(바이트). */
 export function frameBytes(robotCount: number): number {
   return HEADER_BYTES + ROBOT_RECORD_BYTES * robotCount;

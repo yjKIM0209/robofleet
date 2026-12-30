@@ -15,9 +15,12 @@
 | `render/` · `worker/` · `protocol/` | 실시간 경로 (React 아님) | React 상태 |
 | `api/` | 생성된 API 타입 + 클라이언트 | 화면 로직 |
 | `theme/` | 색 토큰 | 컴포넌트 안의 하드코딩 색 |
+| `lib/` | 도메인과 무관한 유틸 (`empty.ts` · `random.ts`) | 로봇 · 알람 같은 도메인 이름 |
+| `mock/` | 서버 없이 개발 · 테스트할 때 쓰는 목 데이터 (`createMockFleet` · `createMockRecords`) | 운영 화면이 의존하는 로직 |
 
 - **경로 별칭 `@/`를 씁니다** (`@/features/alarms/AlarmList`). 상위로 두 단계 이상 올라가는 상대 경로(`../../`)는 쓰지 않습니다.
-  이유: 파일을 옮겨도 import가 깨지지 않고, 어느 층을 참조하는지 한눈에 보입니다. (별칭 설정은 0단계에서 `tsconfig` · `vite.config.ts`에 추가)
+  이유: 파일을 옮겨도 import가 깨지지 않고, 어느 층을 참조하는지 한눈에 보입니다.
+  설정은 `tsconfig.app.json`의 `paths`와 `vite.config.ts`의 `resolve.alias` 두 곳에 같게 둡니다. 저장소 루트 `protocol/`의 계약 파일(맵 · 골든 샘플)은 `@protocol/`로 읽습니다.
 - **feature끼리는 각 feature의 `index.ts`로만 참조합니다.** 내부 파일을 직접 import하면 feature를 고칠 때 다른 곳이 깨집니다.
 - **공통 폴더(`src/api/client.ts` · `src/lib/` · `src/theme/` · `src/app/` · `features/auth`)는 도메인 feature를 import하지 않습니다.**
   메뉴 항목처럼 도메인 값이 필요하면 `app/menu.ts`처럼 설정으로 넘깁니다 (`docs/guide/README.md` 재사용 경계).

@@ -62,6 +62,8 @@ WebSocket ─▶ fleet.worker.ts ─(transfer, 복사 없음)─▶ FleetBuffer(
 
 - 디코더(`src/protocol/telemetry.ts`의 `decodeTelemetry`)는 `protocol/telemetry-v1.md`를 그대로 구현합니다 (헤더 20바이트 + 로봇당 16바이트, 리틀 엔디언, `flags` bit0 = 짐).
   목 데이터 · 테스트에서 프레임이 필요하면 같은 파일의 `encodeTelemetry`를 씁니다 (서버와 같은 바이트, 골든 샘플로 확인).
+  로봇 1,000대가 움직이는 프레임이 필요하면 `src/mock/fleet.ts`의 `createMockFleet(map).frame()`을 씁니다 (시드 고정, 맵 규칙 준수 — [web-api.md](web-api.md) 7장).
+  상태 코드 ↔ 이름은 `RobotStatusCode` · `ROBOT_STATUS_NAMES`(같은 파일)를 씁니다.
 - `protocol/golden/`의 `.bin`을 디코딩해 `.json` 기대값과 비교하는 테스트가 항상 통과해야 합니다. Java 인코더도 같은 파일을 씁니다.
 - 프로토콜을 바꾸면 Java 인코더 · TS 디코더 · 명세 · 골든 샘플을 같은 PR에서 고칩니다. 버전 필드를 올립니다.
 - 알 수 없는 프로토콜 버전을 받으면 그리지 않고 "버전이 맞지 않습니다" 상태로 둡니다 (조용히 틀린 값을 그리지 않음).

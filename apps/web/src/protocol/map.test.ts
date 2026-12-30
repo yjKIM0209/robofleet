@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import goldenText from '../../../../protocol/maps/warehouse-v1.json?raw';
+import goldenText from '@protocol/maps/warehouse-v1.json?raw';
 import { isPocket, nodeId, parseMapV1, zoneCodeAt, type MapEdge } from './map';
 
 const map = parseMapV1(goldenText);

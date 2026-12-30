@@ -17,15 +17,18 @@
 { "type": "ALARM_RAISED", "seq": 1842, "ts": 1796712345678, "payload": { } }
 ```
 
-| `type` | 언제 | `payload` 주요 필드 (초안 — 0-5 REST 초안에서 DTO와 함께 확정) |
+`payload`는 REST 응답과 같은 스키마입니다 (ADR 0015). 화면은 받은 객체를 쿼리 캐시에 그대로 넣습니다.
+스키마 정의와 TS 타입은 [`openapi-v1.yaml`](openapi-v1.yaml)의 `WsEvent` · `WsClientMessage`(프론트 `Schemas['WsEvent']`)입니다.
+
+| `type` | 언제 | `payload` |
 | :--- | :--- | :--- |
-| `HELLO` | 연결 직후 한 번 | `protocolVersion`(1), `tickHz`(10), `seq`(현재 순번), `robotCount`, `publicDemo` |
-| `ALARM_RAISED` | 알람 발생 | `alarmId`, `alarmType`, `severity`, `robotCode`, `relatedRobots`, `detail` |
-| `ALARM_UPDATED` | 확인 · 해소 | `alarmId`, `status`(`ACKED` · `CLEARED`), `ackedBy`, `at` |
-| `COMMAND_UPDATED` | 명령 상태 변화 | `commandId`, `robotCode`, `type`, `status`(`SENT` · `ACKED` · `DONE` · `FAILED` · `TIMEOUT` · `REJECTED`), `reason` |
-| `MISSION_UPDATED` | 미션 상태 변화 (수동 · 업로드 미션만) | `missionId`, `status`, `robotCode` |
-| `FLEET_RESET` | 로봇 수가 바뀜 | `robotCount` → 클라이언트는 `GET /robots`를 다시 조회 |
-| `SIM_STATE` | 시뮬레이터 상태 변화 | `stopped`, `scenario`, `stressMode`, `maxActive`, `publicDemo`, `revertAt` |
+| `HELLO` | 연결 직후 한 번 | `HelloPayload`: `protocolVersion`(1), `tickHz`(10), `seq`(현재 순번), `sim`(`SimState` — 보유 대수 · 운행 상한 · 속도 · 정지 · 시나리오 · 공개 데모 · 복구 시각) |
+| `ALARM_RAISED` | 알람 발생 | `Alarm` (`status: ACTIVE`) |
+| `ALARM_UPDATED` | 확인 · 해소 | `Alarm` (`status: ACKED` · `CLEARED`) |
+| `COMMAND_UPDATED` | 명령 상태 변화 | `Command` (`SENT` · `ACKED` · `DONE` · `FAILED` · `TIMEOUT` · `REJECTED`) |
+| `MISSION_UPDATED` | 미션 상태 변화 (수동 · 업로드 미션만) | `Mission` |
+| `FLEET_RESET` | 로봇 수가 바뀜 | `{ robotCount }` → 클라이언트는 `GET /robots`를 다시 조회 |
+| `SIM_STATE` | 시뮬레이터 상태 변화 | `SimState` |
 
 ## 클라이언트 → 서버 제어 메시지 (JSON)
 

@@ -16,7 +16,11 @@
     "noFallthroughCasesInSwitch": true,
     "useDefineForClassFields": true,
     "skipLibCheck": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@protocol/*": ["../../protocol/*"]
+    }
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"]
