@@ -2,3 +2,5 @@ dist
 coverage
 node_modules
 src/api/generated
+# 문서(CLAUDE.md 등)는 저장소 문서 형식을 따르고 Prettier로 다시 정렬하지 않습니다
+*.md
