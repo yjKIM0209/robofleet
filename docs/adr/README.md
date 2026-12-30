@@ -4,17 +4,17 @@
 
 | ADR | 제목 | 상태 |
 | :-: | :--- | :--- |
-| 0001 | 백엔드 Java 21 + Spring Boot 4.1 | 0단계 작성 예정 |
-| 0002 | REST + 순수 WebSocket 혼합 | 0단계 작성 예정 |
-| 0003 | 텔레메트리 바이너리, 이벤트 JSON | 0단계 작성 예정 |
-| 0004 | 렌더링 PixiJS 8 (WebGL) | 0단계 작성 예정 |
-| 0005 | 데드락 · 충돌 판정은 서버 | 0단계 작성 예정 |
+| [0001](0001-backend-java-spring.md) | 백엔드 Java 21 + Spring Boot 4.1 | 채택 |
+| [0002](0002-rest-plus-websocket.md) | REST + 순수 WebSocket 혼합 | 채택 |
+| [0003](0003-binary-telemetry-json-events.md) | 텔레메트리 바이너리, 이벤트 JSON | 채택 |
+| [0004](0004-pixijs-webgl.md) | 렌더링 PixiJS 8 (WebGL) | 채택 |
+| [0005](0005-server-side-deadlock-collision.md) | 데드락 · 충돌 판정은 서버 | 채택 |
 | [0006](0006-monorepo.md) | 저장소 하나(모노레포), 배포는 분리 | 채택 |
 | [0007](0007-version-policy.md) | 검증된 안정 버전 고정 (2단계 규칙) | 채택 |
-| 0008 | IDE: VS Code + IntelliJ 무료 + Claude Code | 0단계 작성 예정 |
-| 0009 | Redis 미도입 | 0단계 작성 예정 |
-| 0010 | 데모 모드 = 녹화 재생 | 0단계 작성 예정 |
+| [0008](0008-ide-setup.md) | IDE: VS Code + IntelliJ 무료 + Claude Code | 채택 |
+| [0009](0009-no-redis.md) | Redis 미도입 | 채택 |
+| [0010](0010-demo-mode-recording.md) | 데모 모드 = 녹화 재생 | 채택 |
 | [0011](0011-ci-single-gate.md) | CI 한 파일 + 필수 체크 `ci-ok` 하나 | 채택 |
-| 0012 | 맵 운영: 동시 운행 상한 + 선반 아래 주차 + 일방통행 (설계서 6-5 · 6-6) | 0단계 작성 예정 |
-| 0013 | 이력 표 TanStack Table + 엑셀은 서버 Apache POI (검토 후 확정) | 0단계 작성 예정 |
+| [0012](0012-map-operation-rules.md) | 맵 운영: 동시 운행 상한 + 선반 아래 주차 + 일방통행 (설계서 6-5 · 6-6) | 채택 |
+| [0013](0013-history-table-excel.md) | 이력 표 TanStack Table + 엑셀은 서버 Apache POI | 채택 |
 | [0014](0014-static-first-hosting.md) | 공개 배포 = 정적 데모 상시 + 라이브 서버 선택 (무료 지속 운영) | 채택 |

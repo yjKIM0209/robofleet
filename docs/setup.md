@@ -120,15 +120,16 @@ gh repo create robofleet --public --source . --remote origin --push   # 공개�
    gh label create docs --color c5def5 --description "문서"
    gh label create deps --color ededed --description "의존성 갱신"
    # 마일스톤 (마감일은 roadmap.md 일정과 같음)
-   gh api repos/{owner}/{repo}/milestones -f title="S 환경 세팅"       -f due_on=2026-12-30T14:59:59Z
-   gh api repos/{owner}/{repo}/milestones -f title="0단계 준비·계약"   -f due_on=2027-01-03T14:59:59Z
-   gh api repos/{owner}/{repo}/milestones -f title="1주차 렌더링 코어" -f due_on=2027-01-10T14:59:59Z
-   gh api repos/{owner}/{repo}/milestones -f title="2주차 관제 기능"   -f due_on=2027-01-17T14:59:59Z
-   gh api repos/{owner}/{repo}/milestones -f title="3주차 완성도·측정" -f due_on=2027-01-24T14:59:59Z
-   gh api repos/{owner}/{repo}/milestones -f title="4주차 배포·문서"   -f due_on=2027-01-31T14:59:59Z
+   gh api "repos/{owner}/{repo}/milestones" -f title="S 환경 세팅"       -f due_on=2026-12-30T14:59:59Z
+   gh api "repos/{owner}/{repo}/milestones" -f title="0단계 준비·계약"   -f due_on=2027-01-03T14:59:59Z
+   gh api "repos/{owner}/{repo}/milestones" -f title="1주차 렌더링 코어" -f due_on=2027-01-10T14:59:59Z
+   gh api "repos/{owner}/{repo}/milestones" -f title="2주차 관제 기능"   -f due_on=2027-01-17T14:59:59Z
+   gh api "repos/{owner}/{repo}/milestones" -f title="3주차 완성도·측정" -f due_on=2027-01-24T14:59:59Z
+   gh api "repos/{owner}/{repo}/milestones" -f title="4주차 배포·문서"   -f due_on=2027-01-31T14:59:59Z
    ```
 
-   `{owner}/{repo}`는 그대로 입력하면 gh가 현재 폴더의 저장소로 바꿔 줍니다. 마감 시각은 한국 시간 23:59입니다.
+   `{owner}/{repo}`는 그대로 입력하면 gh가 현재 폴더의 저장소로 바꿔 줍니다. PowerShell에서는 이 경로를 따옴표로 감쌉니다
+   (`gh api "repos/{owner}/{repo}/milestones" …`). GitHub 마일스톤은 날짜만 저장하므로 마감은 그 날짜 하루 전체입니다.
 
 4. **Renovate**: GitHub Marketplace에서 Renovate 앱을 이 저장소에만 설치 → 첫 "Configure Renovate" PR을 머지 (`renovate.json` 규칙 적용)
 
@@ -310,3 +311,4 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 | 2026-12-24 | 설계서 원본 위치를 `00.설계서\01_RoboFleet`로 변경 (03 상세설계서 · 04 화면설계서) |
 | 2026-12-29 | 배포를 정적 데모 상시(Cloudflare Pages) + 라이브 서버 선택(Oracle 무료 VM)으로 변경 (ADR 0014). Vercel · 도메인 제거, 마일스톤 S · 0단계 마감일 조정, 한글 경로 문제 해결 항목 추가 |
 | 2026-12-29 | 윈도우 스크립트가 전역 git 설정(`pull.rebase` · `init.defaultBranch` · `core.autocrlf`)을 바꾸지 않게 변경 — 커밋 이메일(GitHub noreply) · `pull.rebase`는 이 저장소에만 적용 |
+| 2026-12-30 | 마일스톤 명령의 PowerShell 따옴표 안내, 마감 시각 설명 정정(GitHub는 날짜만 저장) |
