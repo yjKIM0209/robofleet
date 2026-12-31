@@ -23,6 +23,10 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+  mvc:
+    # 오류 응답을 RFC 9457 Problem Details(JSON)로 (backend-java 가이드 3장)
+    problemdetails:
+      enabled: true
 
 server:
   # 8080은 다른 Spring · Tomcat 서버와 자주 겹쳐 18080을 씁니다 (.env 의 API_PORT로 바꿀 수 있음)

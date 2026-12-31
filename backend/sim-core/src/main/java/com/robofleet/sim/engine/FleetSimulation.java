@@ -24,4 +24,9 @@ public interface FleetSimulation {
 
     /** 현재 스냅샷 (로봇 번호 순서) */
     List<RobotTelemetry> telemetry();
+
+    /** 지난 호출 이후 생긴 알람 변화. 알람을 감지하지 않는 모델(부하 측정 모드)은 항상 빈 목록입니다. */
+    default List<AlarmEvent> drainAlarmEvents() {
+        return List.of();
+    }
 }

@@ -734,7 +734,7 @@ export interface components {
         /** @description 알람 종류별 부가 정보 (DB alarms.detail). 알려진 키 외에 더 있을 수 있습니다 */
         AlarmDetail: {
             component?: components["schemas"]["FaultComponent"];
-            /** @description RULE_VIOLATION 규칙 이름 (LOADED_ON_RACK · DOUBLE_OCCUPANCY · ONEWAY_REVERSE) */
+            /** @description RULE_VIOLATION 규칙 이름 (LOADED_ON_RACK · DOUBLE_OCCUPANCY · ILLEGAL_MOVE — 일방통행 역주행 · 짐 실은 채 선반 진입) */
             rule?: string;
             /** Format: int32 */
             nodeId?: number;
@@ -758,6 +758,7 @@ export interface components {
             detail: components["schemas"]["AlarmDetail"];
             /** Format: date-time */
             raisedAt: string;
+            /** @description 확인한 사용자 이름 (로그인 기능 전에는 null) */
             ackedBy: string | null;
             /** Format: date-time */
             ackedAt: string | null;
