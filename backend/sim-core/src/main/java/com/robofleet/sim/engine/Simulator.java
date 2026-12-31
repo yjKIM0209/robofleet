@@ -27,7 +27,7 @@ import java.util.stream.IntStream;
  * <p>결정적입니다: 같은 맵 · 설정 · 시드면 같은 결과입니다. 시스템 시계를 읽지 않고, 난수는 시드 고정 {@link SplittableRandom} 하나만 쓰며,
  * 로봇은 항상 번호 순서로 처리합니다. 틱 스레드 하나에서만 호출해야 합니다.
  */
-public final class Simulator {
+public final class Simulator implements FleetSimulation {
 
     /** 한 틱 길이(초) */
     static final double DT = SimConstants.TICK_MILLIS / 1000.0;
@@ -99,6 +99,7 @@ public final class Simulator {
     private long nextDispatchTick;
     private long completedMissions;
     private long violationTotal;
+    private long missionWaitTicks;
     private RuleChecker.Result lastCheck;
 
     public Simulator(WarehouseMap map, SimConfig config, long seed) {
@@ -126,6 +127,7 @@ public final class Simulator {
     }
 
     /** 한 틱(100ms) 진행합니다. 순서: 막힌 칸 표시 → 로봇마다 이동 · 작업 → 배차(0.5초마다) → 규칙 검사. */
+    @Override
     public void tick() {
         tick++;
         Arrays.fill(blocked, false);
@@ -149,6 +151,7 @@ public final class Simulator {
     }
 
     /** 현재 스냅샷 (로봇 번호 순서 = 텔레메트리 robotIndex). flags bit0 = 짐 있음. */
+    @Override
     public List<RobotTelemetry> telemetry() {
         List<RobotTelemetry> out = new ArrayList<>(robots.length);
         for (Robot o : robots) {
@@ -166,6 +169,7 @@ public final class Simulator {
         return out;
     }
 
+    @Override
     public long tickCount() {
         return tick;
     }
@@ -174,6 +178,7 @@ public final class Simulator {
         return config;
     }
 
+    @Override
     public int robotCount() {
         return robots.length;
     }
@@ -215,6 +220,11 @@ public final class Simulator {
     /** 시작부터 누적한 규칙 위반 수 (정상이면 0) */
     public long violationTotal() {
         return violationTotal;
+    }
+
+    /** 시작부터 누적한, 미션 중인 로봇이 막혀서 기다린 틱 수 (로봇 수 × 틱). 운영 시나리오의 평균 대기 시간에 씁니다. */
+    public long missionWaitTicks() {
+        return missionWaitTicks;
     }
 
     // ───────── 배치 ─────────
@@ -361,6 +371,9 @@ public final class Simulator {
             } else {
                 o.waitTicks++;
                 o.blockedBy = holder;
+                if (o.task.isMission()) {
+                    missionWaitTicks++;
+                }
                 if (o.waitTicks > WAITING_AFTER_TICKS) {
                     o.status = RobotStatus.WAITING;
                 }
@@ -374,6 +387,9 @@ public final class Simulator {
         if (o.goal >= 0 && o.cell != o.goal) {
             // 경로를 못 찾은 채 남은 로봇 (예: 짐을 실은 직후 길이 막힘): 3초마다 다시 찾는다
             o.waitTicks++;
+            if (o.task.isMission()) {
+                missionWaitTicks++;
+            }
             if (o.waitTicks > WAITING_AFTER_TICKS) {
                 o.status = RobotStatus.WAITING;
             }

@@ -117,6 +117,7 @@ export class LiveSource {
       source: 'live',
       robotCount: hello.sim.robotCount,
       maxActive: hello.sim.maxActive,
+      stressMode: hello.sim.stressMode,
     });
   }
 

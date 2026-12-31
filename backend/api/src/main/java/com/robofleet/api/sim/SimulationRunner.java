@@ -3,9 +3,12 @@ package com.robofleet.api.sim;
 import com.robofleet.api.realtime.SessionRegistry;
 import com.robofleet.api.realtime.TelemetryBroadcaster;
 import com.robofleet.sim.SimConstants;
+import com.robofleet.sim.engine.FleetSimulation;
 import com.robofleet.sim.engine.RuleChecker;
 import com.robofleet.sim.engine.SimConfig;
 import com.robofleet.sim.engine.Simulator;
+import com.robofleet.sim.engine.StressSimulator;
+import com.robofleet.sim.map.WarehouseMap;
 import com.robofleet.sim.map.WarehouseMapGenerator;
 import com.robofleet.sim.protocol.TelemetryEncoder;
 import io.micrometer.core.instrument.FunctionCounter;
@@ -30,6 +33,8 @@ import org.springframework.stereotype.Component;
  *   <li>전용 스레드 하나({@code sim-tick})가 100ms마다 틱을 돌립니다. 시뮬레이터 상태는 이 스레드만 바꿉니다.
  *   <li>틱마다: 시뮬레이터 한 틱 → 스냅샷 한 번 인코딩 → 방송(세션 대기열에 넣기만 함) → 지표.
  *   <li>접속자가 0명이면 틱을 건너뜁니다 (시뮬레이터 시간도 멈춤). 첫 세션이 붙으면 이어서 돕니다.
+ *   <li>{@code robofleet.sim.stress-mode=true}면 운영 시뮬레이터 대신 부하 측정 모델({@link StressSimulator})을
+ *       돌립니다. 이때는 규칙 검사 · 미션 지표가 없습니다.
  * </ul>
  */
 @Component
@@ -43,7 +48,13 @@ public final class SimulationRunner implements SmartLifecycle {
     /** 같은 경고를 다시 찍기까지 (ms) */
     private static final long WARN_EVERY_MS = 10_000;
 
-    private final Simulator simulator;
+    /** 틱 · 스냅샷을 만드는 쪽 (운영 시나리오 또는 부하 측정 모드) */
+    private final FleetSimulation fleet;
+
+    /** 운영 시나리오일 때만 (부하 측정 모드면 null): 규칙 검사 · 운행 · 주차 · 미션 지표 */
+    private final Simulator operation;
+
+    private final boolean stressMode;
     private final SimProperties props;
     private final SessionRegistry sessions;
     private final TelemetryBroadcaster broadcaster;
@@ -71,11 +82,22 @@ public final class SimulationRunner implements SmartLifecycle {
         this.broadcaster = broadcaster;
         this.clock = clock;
         this.publicDemo = publicDemo;
-        this.simulator =
-                new Simulator(
-                        WarehouseMapGenerator.generate(),
-                        new SimConfig(props.robotCount(), props.maxActive()),
-                        props.seed());
+        WarehouseMap map = WarehouseMapGenerator.generate();
+        if (props.stressMode() && publicDemo) {
+            log.warn("공개 데모 서버에서는 부하 측정 모드를 쓰지 않습니다 (설계서 13-3) — 운영 시나리오로 시작합니다");
+        }
+        this.stressMode = props.stressMode() && !publicDemo;
+        if (stressMode) {
+            this.operation = null;
+            this.fleet = new StressSimulator(map, props.robotCount(), props.seed());
+        } else {
+            this.operation =
+                    new Simulator(
+                            map,
+                            new SimConfig(props.robotCount(), props.maxActive()),
+                            props.seed());
+            this.fleet = operation;
+        }
         this.tickTimer = Timer.builder("robofleet.tick.duration").register(meters);
         Gauge.builder("robofleet.sim.active", this, r -> r.stats.active()).register(meters);
         Gauge.builder("robofleet.sim.parked", this, r -> r.stats.parked()).register(meters);
@@ -92,7 +114,7 @@ public final class SimulationRunner implements SmartLifecycle {
                 props.maxActive(),
                 1.0,
                 true,
-                false,
+                stressMode,
                 false,
                 null,
                 publicDemo,
@@ -105,39 +127,49 @@ public final class SimulationRunner implements SmartLifecycle {
             return false;
         }
         long start = System.nanoTime();
-        simulator.tick();
+        fleet.tick();
         ByteBuffer frame =
-                TelemetryEncoder.encode(
-                        simulator.tickCount(), clock.millis(), simulator.telemetry());
-        broadcaster.broadcast(frame, simulator.tickCount());
+                TelemetryEncoder.encode(fleet.tickCount(), clock.millis(), fleet.telemetry());
+        broadcaster.broadcast(frame, fleet.tickCount());
         stats =
-                new Stats(
-                        simulator.running(),
-                        simulator.parkedCount(),
-                        simulator.completedMissions(),
-                        simulator.violationTotal());
+                operation == null
+                        ? new Stats(fleet.robotCount(), 0, 0, 0)
+                        : new Stats(
+                                operation.running(),
+                                operation.parkedCount(),
+                                operation.completedMissions(),
+                                operation.violationTotal());
         long took = System.nanoTime() - start;
         tickTimer.record(took, TimeUnit.NANOSECONDS);
-        warnIfNeeded(took, simulator.lastRuleCheck());
+        warnIfNeeded(took);
         return true;
     }
 
     public long tickCount() {
-        return simulator.tickCount();
+        return fleet.tickCount();
     }
 
-    private void warnIfNeeded(long tookNanos, RuleChecker.Result check) {
+    /** 부하 측정 모드인지 (설정이 켜져 있어도 공개 데모 서버면 false) */
+    public boolean stressMode() {
+        return stressMode;
+    }
+
+    private void warnIfNeeded(long tookNanos) {
         long now = clock.millis();
         if (tookNanos > BUDGET_NANOS && now >= nextSlowWarnMs) {
             nextSlowWarnMs = now + WARN_EVERY_MS;
             log.warn(
                     "틱 {} 처리 {}ms — 예산 10ms 초과",
-                    simulator.tickCount(),
+                    fleet.tickCount(),
                     TimeUnit.NANOSECONDS.toMillis(tookNanos));
         }
-        if (!check.ok() && now >= nextViolationWarnMs) {
-            nextViolationWarnMs = now + WARN_EVERY_MS;
-            log.warn("규칙 위반 {}건 (틱 {}): {}", check.count(), check.tick(), check.samples());
+        // 부하 측정 모드는 규칙을 끈 모델이라 검사하지 않습니다 (설계서 9-2)
+        if (operation != null && now >= nextViolationWarnMs) {
+            RuleChecker.Result check = operation.lastRuleCheck();
+            if (!check.ok()) {
+                nextViolationWarnMs = now + WARN_EVERY_MS;
+                log.warn("규칙 위반 {}건 (틱 {}): {}", check.count(), check.tick(), check.samples());
+            }
         }
     }
 
@@ -158,11 +190,12 @@ public final class SimulationRunner implements SmartLifecycle {
         ex.scheduleAtFixedRate(this::safeTick, 0, SimConstants.TICK_MILLIS, TimeUnit.MILLISECONDS);
         executor = ex;
         log.info(
-                "시뮬레이터 시작: 로봇 {}대 · 운행 상한 {} · 시드 {} · {}Hz",
+                "시뮬레이터 시작: 로봇 {}대 · 운행 상한 {} · 시드 {} · {}Hz{}",
                 props.robotCount(),
                 props.maxActive(),
                 props.seed(),
-                SimConstants.TICK_HZ);
+                SimConstants.TICK_HZ,
+                stressMode ? " · 부하 측정 모드(규칙 · 상한 끔, 전부 이동)" : "");
     }
 
     @Override

@@ -32,6 +32,8 @@ export type FleetStats = FleetCounts & {
   bytesPerSec: number;
   /** 동시 운행 상한 (설계서 6-6) */
   maxActive: number;
+  /** 부하 측정 모드: 통행 규칙 · 운행 상한을 끄고 모든 로봇을 움직임 (설계서 9-2). 규칙 검사를 하지 않음 */
+  stressMode: boolean;
 };
 
 export const EMPTY_FLEET_STATS: FleetStats = Object.freeze<FleetStats>({
@@ -40,6 +42,7 @@ export const EMPTY_FLEET_STATS: FleetStats = Object.freeze<FleetStats>({
   staleMs: 0,
   bytesPerSec: 0,
   maxActive: 0,
+  stressMode: false,
   total: 0,
   active: 0,
   idle: 0,

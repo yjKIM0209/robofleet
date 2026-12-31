@@ -50,6 +50,8 @@ robofleet:
     max-active: 100
     # 접속자가 0명이면 틱을 멈춤 (설계서 9-2)
     pause-when-idle: true
+    # 부하 측정 모드: 통행 규칙 · 운행 상한을 끄고 robot-count대를 모두 움직임 (렌더링 측정용, 최대 5,000대, 공개 데모 서버는 무시)
+    stress-mode: false
   ws:
     # 동시 접속 상한(넘으면 4001) · 무조작 종료(4002) — 설계서 13-3
     max-sessions: 20

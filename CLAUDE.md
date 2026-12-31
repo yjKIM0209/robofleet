@@ -40,6 +40,8 @@
 | 백엔드 포맷 | `cd backend && ./gradlew spotlessApply` |
 | 맵 JSON 다시 만들기 | `cd backend && ./gradlew :sim-core:exportMap` (`protocol/maps/warehouse-v1.json`) |
 | 텔레메트리 골든 샘플 다시 만들기 | `cd backend && ./gradlew :sim-core:exportTelemetryGolden` (`protocol/golden/`) |
+| 운영 시나리오 측정 | `cd backend && ./gradlew :sim-core:opsBench` (`docs/bench/ops-*.csv`, 시뮬레이터 규칙을 바꾸면 다시 돌려 같은 PR에) |
+| 부하 측정 모드로 서버 실행 | `cd backend && ./gradlew :api:bootTestRun --args='--robofleet.sim.stress-mode=true'` (PowerShell은 `$env:ROBOFLEET_SIM_STRESSMODE="true"` 후 실행) |
 
 ## 공통 규칙
 
