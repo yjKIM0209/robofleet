@@ -28,7 +28,7 @@
 | 목적 | 명령 |
 | :--- | :--- |
 | 의존성 설치 | `pnpm install` |
-| 프론트 개발 서버 | `pnpm dev` (http://localhost:5173) |
+| 프론트 개발 서버 | `pnpm dev` (http://localhost:15173) |
 | 프론트 전체 검사 | `pnpm verify` (API 타입 차이 · 타입 · 린트 · 포맷 · 테스트 · 빌드) |
 | 변경 올리기 (검사 → PR → CI → 병합) | `powershell -ExecutionPolicy Bypass -File scripts\ship.ps1 -Branch <종류>/<이슈>-<요약> -Message "<커밋 제목>" -Body "... Closes #<이슈>"` (맥 `bash scripts/ship.sh --branch … --message … --body …`) |
 | REST 초안 → 프론트 타입 | `pnpm api:gen` (`protocol/openapi-v1.yaml` → `apps/web/src/api/generated/`) |
