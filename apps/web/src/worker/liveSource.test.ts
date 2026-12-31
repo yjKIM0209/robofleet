@@ -82,7 +82,7 @@ function harness() {
   };
 }
 
-const URL = 'ws://localhost:8080/ws/fleet';
+const URL = 'ws://localhost:18080/ws/fleet';
 
 describe('라이브 데이터 원천 (protocol/ws-v1.md · 설계서 7-3)', () => {
   it('HELLO로 원천을 알리고, 바이너리 스냅샷을 디코딩해 배열을 복사 없이 넘긴다', () => {

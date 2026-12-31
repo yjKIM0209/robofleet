@@ -31,7 +31,7 @@ cp .env.example .env          # 윈도우: copy .env.example .env
 pnpm install
 pnpm db:up                    # PostgreSQL 17 (Docker)
 pnpm dev                      # http://localhost:5173
-cd backend && ./gradlew :api:bootRun   # http://localhost:8080/actuator/health
+cd backend && ./gradlew :api:bootRun   # http://localhost:18080/actuator/health
 ```
 
 ## 검사

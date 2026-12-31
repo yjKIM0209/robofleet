@@ -28,6 +28,6 @@
   },
 
   "rest-client.environmentVariables": {
-    "local": { "base": "http://localhost:8080" }
+    "local": { "base": "http://localhost:18080" }
   }
 }
