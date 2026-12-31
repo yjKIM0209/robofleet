@@ -80,6 +80,7 @@ public final class Simulator implements FleetSimulation {
     private final TrafficRules rules;
     private final PathFinder paths;
     private final RuleChecker checker;
+    private final AlarmMonitor alarms = new AlarmMonitor();
     private final SplittableRandom random;
     private final Robot[] robots;
 
@@ -148,6 +149,7 @@ public final class Simulator implements FleetSimulation {
         }
         lastCheck = checker.check(tick, robots, running(), config.maxActive());
         violationTotal += lastCheck.count();
+        alarms.update(tick, robots, lastCheck);
     }
 
     /** 현재 스냅샷 (로봇 번호 순서 = 텔레메트리 robotIndex). flags bit0 = 짐 있음. */
@@ -220,6 +222,17 @@ public final class Simulator implements FleetSimulation {
     /** 시작부터 누적한 규칙 위반 수 (정상이면 0) */
     public long violationTotal() {
         return violationTotal;
+    }
+
+    /** 지난 호출 이후 생긴 알람 변화(발생 · 변경 · 해소). 틱 스레드가 틱마다 꺼내 서버로 넘깁니다. */
+    @Override
+    public List<AlarmEvent> drainAlarmEvents() {
+        return alarms.drain();
+    }
+
+    /** 지금 켜져 있는 알람 (발생 순서) */
+    public List<SimAlarm> activeAlarms() {
+        return alarms.active();
     }
 
     /** 시작부터 누적한, 미션 중인 로봇이 막혀서 기다린 틱 수 (로봇 수 × 틱). 운영 시나리오의 평균 대기 시간에 씁니다. */

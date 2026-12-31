@@ -35,6 +35,7 @@ class StressModeBroadcastTest {
                 new SimProperties(1, robots, 100, true, stressMode),
                 sessions,
                 new TelemetryBroadcaster(sessions),
+                List.of(),
                 clock,
                 meters,
                 publicDemo);

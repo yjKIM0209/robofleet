@@ -3,6 +3,7 @@ package com.robofleet.api.sim;
 import com.robofleet.api.realtime.SessionRegistry;
 import com.robofleet.api.realtime.TelemetryBroadcaster;
 import com.robofleet.sim.SimConstants;
+import com.robofleet.sim.engine.AlarmEvent;
 import com.robofleet.sim.engine.FleetSimulation;
 import com.robofleet.sim.engine.RuleChecker;
 import com.robofleet.sim.engine.SimConfig;
@@ -17,6 +18,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.nio.ByteBuffer;
 import java.time.Clock;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -31,7 +33,8 @@ import org.springframework.stereotype.Component;
  *
  * <ul>
  *   <li>전용 스레드 하나({@code sim-tick})가 100ms마다 틱을 돌립니다. 시뮬레이터 상태는 이 스레드만 바꿉니다.
- *   <li>틱마다: 시뮬레이터 한 틱 → 스냅샷 한 번 인코딩 → 방송(세션 대기열에 넣기만 함) → 지표.
+ *   <li>틱마다: 시뮬레이터 한 틱 → 스냅샷 한 번 인코딩 → 방송(세션 대기열에 넣기만 함) → 알람 변화를 {@link SimEventListener}에 넘김(대기열에
+ *       넣기만 함) → 지표.
  *   <li>접속자가 0명이면 틱을 건너뜁니다 (시뮬레이터 시간도 멈춤). 첫 세션이 붙으면 이어서 돕니다.
  *   <li>{@code robofleet.sim.stress-mode=true}면 운영 시뮬레이터 대신 부하 측정 모델({@link StressSimulator})을
  *       돌립니다. 이때는 규칙 검사 · 미션 지표가 없습니다.
@@ -58,6 +61,7 @@ public final class SimulationRunner implements SmartLifecycle {
     private final SimProperties props;
     private final SessionRegistry sessions;
     private final TelemetryBroadcaster broadcaster;
+    private final List<SimEventListener> listeners;
     private final Clock clock;
     private final boolean publicDemo;
     private final Timer tickTimer;
@@ -74,12 +78,14 @@ public final class SimulationRunner implements SmartLifecycle {
             SimProperties props,
             SessionRegistry sessions,
             TelemetryBroadcaster broadcaster,
+            List<SimEventListener> listeners,
             Clock clock,
             MeterRegistry meters,
             @Value("${robofleet.public-demo:false}") boolean publicDemo) {
         this.props = props;
         this.sessions = sessions;
         this.broadcaster = broadcaster;
+        this.listeners = List.copyOf(listeners);
         this.clock = clock;
         this.publicDemo = publicDemo;
         WarehouseMap map = WarehouseMapGenerator.generate();
@@ -131,6 +137,12 @@ public final class SimulationRunner implements SmartLifecycle {
         ByteBuffer frame =
                 TelemetryEncoder.encode(fleet.tickCount(), clock.millis(), fleet.telemetry());
         broadcaster.broadcast(frame, fleet.tickCount());
+        List<AlarmEvent> alarms = fleet.drainAlarmEvents();
+        if (!alarms.isEmpty()) {
+            for (SimEventListener listener : listeners) {
+                listener.onAlarmEvents(alarms);
+            }
+        }
         stats =
                 operation == null
                         ? new Stats(fleet.robotCount(), 0, 0, 0)

@@ -33,33 +33,36 @@ public class FleetWebSocketHandler extends AbstractWebSocketHandler {
 
     private final SessionRegistry sessions;
     private final SimulationRunner simulation;
-    private final EventSequence sequence;
+    private final EventPublisher events;
     private final JsonMapper json;
     private final Clock clock;
 
     public FleetWebSocketHandler(
             SessionRegistry sessions,
             SimulationRunner simulation,
-            EventSequence sequence,
+            EventPublisher events,
             JsonMapper json,
             Clock clock) {
         this.sessions = sessions;
         this.simulation = simulation;
-        this.sequence = sequence;
+        this.events = events;
         this.json = json;
         this.clock = clock;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
-        long seq = sequence.current();
+        FleetClient client = events.open(session, seq -> new TextMessage(hello(seq)));
+        if (client == null) {
+            session.close(SessionRegistry.FULL);
+        }
+    }
+
+    private String hello(long seq) {
         HelloPayload hello =
                 new HelloPayload(
                         TelemetryFormat.VERSION, SimConstants.TICK_HZ, seq, simulation.state());
-        String text = json.writeValueAsString(new WsEvent<>("HELLO", seq, clock.millis(), hello));
-        if (sessions.open(session, new TextMessage(text)) == null) {
-            session.close(SessionRegistry.FULL);
-        }
+        return json.writeValueAsString(new WsEvent<>("HELLO", seq, clock.millis(), hello));
     }
 
     @Override

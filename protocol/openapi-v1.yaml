@@ -1009,7 +1009,7 @@ components:
       additionalProperties: true
       properties:
         component: { $ref: '#/components/schemas/FaultComponent' }
-        rule: { type: string, description: 'RULE_VIOLATION 규칙 이름 (LOADED_ON_RACK · DOUBLE_OCCUPANCY · ONEWAY_REVERSE)' }
+        rule: { type: string, description: 'RULE_VIOLATION 규칙 이름 (LOADED_ON_RACK · DOUBLE_OCCUPANCY · ILLEGAL_MOVE — 일방통행 역주행 · 짐 실은 채 선반 진입)' }
         nodeId: { type: integer, format: int32 }
         battery: { type: integer, format: int32 }
         waitSeconds: { type: integer, format: int32 }
@@ -1029,7 +1029,7 @@ components:
           items: { type: string }
         detail: { $ref: '#/components/schemas/AlarmDetail' }
         raisedAt: { type: string, format: date-time }
-        ackedBy: { type: [string, 'null'] }
+        ackedBy: { type: [string, 'null'], description: 확인한 사용자 이름 (로그인 기능 전에는 null) }
         ackedAt: { type: [string, 'null'], format: date-time }
         clearedAt: { type: [string, 'null'], format: date-time }
     AlarmPage:

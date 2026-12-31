@@ -27,7 +27,9 @@
 com.robofleet.api
 ├─ realtime/   FleetWebSocketHandler, SessionRegistry, TelemetryBroadcaster, FleetClient(세션별 전송), WebSocketConfig
 │              (인코더는 녹화기도 같이 쓰도록 sim-core의 com.robofleet.sim.protocol.TelemetryEncoder)
-├─ command/  alarm/  mission/  map/  auth/  export/
+├─ robot/      FleetDirectory — 맵 · 로봇 시드(AMR-0001~), 로봇 번호 ↔ robots.id · 코드
+├─ alarm/      AlarmService(저장 스레드 · 확인 · 조회) · AlarmController · AlarmRepository(조건부 UPDATE)
+├─ command/  mission/  map/  auth/  export/
 ├─ sim/        SimulationRunner — 스케줄러와 sim-core를 잇는 유일한 곳
 └─ common/     인증 · 권한 · 오류 응답 · Idempotency · 엑셀 · 보관 정리 · 공개 데모 보호 · health (템플릿 후보)
 ```
@@ -46,7 +48,7 @@ com.robofleet.api
   - 예상 못 한 예외는 500 + `detail`에 내부 메시지를 넣지 않습니다(로그에만, 추적 ID로 연결).
 - 명령 API는 `Idempotency-Key` 필수. 같은 키로 다시 오면 처음 결과를 그대로 돌려줍니다.
 - 컨트롤러에 OpenAPI 설명(springdoc)을 붙입니다. 프론트 타입이 여기서 생성됩니다 — API를 바꾸면 프론트 생성물도 같은 PR에서 갱신.
-  - 2주차까지의 기준은 `protocol/openapi-v1.yaml` 초안입니다(ADR 0015). 컨트롤러는 초안의 경로 · 상태 코드를 따르고, DTO(record) 이름을 초안 스키마 이름과 같게 둡니다
+  - 지금 기준은 `protocol/openapi-v1.yaml` 초안입니다(ADR 0015). 컨트롤러는 초안의 경로 · 상태 코드를 따르고, DTO(record) 이름을 초안 스키마 이름과 같게 둡니다
     (`Alarm` · `Command` · `Mission` · `AlarmPage` …). 페이지 응답은 제네릭 대신 이름이 있는 record로 만들어 스키마 이름이 바뀌지 않게 합니다.
   - REST에 안 나오는 WebSocket 메시지 DTO(`WsEvent` 등)는 `OpenApiCustomizer`로 components에 등록해 프론트가 같은 생성물에서 타입을 받게 합니다.
 
@@ -57,6 +59,10 @@ com.robofleet.api
 - `spring.jpa.open-in-view=false`. 지연 로딩은 트랜잭션 안에서만, 목록은 fetch join · DTO 조회로 N+1을 막습니다.
 - 트랜잭션은 service 메서드 단위. 조회는 `@Transactional(readOnly = true)`.
 - **틱 스레드는 DB를 기다리지 않습니다.** 알람 · 미션 · 명령 이벤트는 비동기 큐로 넘겨 별도 스레드가 묶어서 저장합니다.
+  알람은 `SimEventListener`(틱 스레드는 넣기만) → `alarm-writer` 스레드가 최대 200건씩 한 트랜잭션으로 저장하고, 커밋한 뒤 WebSocket으로 알립니다.
+- **같은 행을 두 스레드가 바꾸면 조건부 UPDATE 한 번으로** 합니다 (`WHERE status = 'ACTIVE'` 등). 읽고-고치고-저장하면 서로의 값을 덮어씁니다.
+- **시드**: 서버가 시작할 때 `FleetDirectory`가 현재 맵 행과 `AMR-0001`부터 로봇 수만큼의 `robots` 행을 넣습니다(없는 것만, 지우지 않음).
+  서버가 다시 시작하면 시뮬레이터도 새로 시작하므로, 이전 실행에서 열려 있던 알람은 해소(`CLEARED`)로 바꿉니다.
 - 보관 기간: 알람 · 명령 30일, 미션 7일. 정리 작업은 매일 04:00, 10,000행씩 (설계서 10장, D-12).
 - 자동 생성 미션은 완료 때 1행만 저장합니다(진행 이벤트 생략). `robot_state_1s`는 1차에서 만들지 않습니다 (13-3 부하 예산).
 
@@ -66,6 +72,8 @@ com.robofleet.api
 - **세션마다 전송 전용 스레드 + 대기열 32개**(`FleetClient`). 틱 스레드는 넣기만 하고, 차면 가장 오래된 메시지를 버립니다.
   한 메시지를 1초 넘게 보내는 세션은 1초 점검에서 끊습니다(4500). 느린 세션 하나가 틱 · 다른 세션을 막지 않게 (ADR 0017 — 설계서의 데코레이터 대신).
   **세션에 직접 `sendMessage`하지 말고** 항상 `FleetClient.offer`로 넣습니다 (서블릿 WebSocket은 동시에 두 메시지를 보낼 수 없음).
+- **JSON 이벤트는 `EventPublisher.publish(type, payload)`로만** 보냅니다. 순번 `seq` 증가 · 모든 세션 대기열 넣기 · 새 세션 등록(HELLO의 seq)을
+  한 잠금 안에서 해서, 접속 순간에 발행된 이벤트도 순번이 어긋나지 않습니다.
 - 설정은 `robofleet.sim.*`(시드 · 로봇 수 · 운행 상한 · 접속 0명이면 정지) · `robofleet.ws.*`(상한 · 무조작 · ping · 전송 제한 · 허용 웹 주소), `application.yml`에 기본값과 설명이 있습니다.
 - **무료 서버 부하 예산**: 동시 세션 20개(넘으면 종료 코드 4001), `VIEW visible:false` 세션은 1Hz, 30분 동안 `ACTIVE`가 없으면 4002로 종료.
   공개 서버(`ROBOFLEET_PUBLIC_DEMO=true`)에서는 부하 측정 모드 요청을 거부합니다.

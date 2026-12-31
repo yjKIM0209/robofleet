@@ -97,9 +97,16 @@ erDiagram
 | `robot_commands` 검사 | 설명만 있음 | `CHECK ((target = 'ROBOT') = (robot_id IS NOT NULL))` | 개별 명령은 로봇 필수, 전체 명령은 로봇 없음을 DB가 보장 |
 | `robot_state_1s` | ERD에 있음 | 만들지 않음 | 1차 범위 제외(P2), 리플레이는 녹화 파일로 (설계서 10장 · 13-3) |
 | 역할 · 심각도 · 상태 값 | 설명만 있음 | `CHECK` 제약 | 잘못된 값이 들어가지 않게 DB에서 막음 |
+| 알람 관련 로봇 | 표에 없음 | `alarms.detail`의 `relatedRobots`(로봇 코드 배열)에 저장, API에서는 `relatedRobots` 필드로 꺼냄 | 데드락 · 충돌 위험은 로봇 2대 이상이라 대표 로봇(`robot_id`)만으로는 부족. 따로 표를 두기에는 조회가 단순함 |
+
+## 시드 (서버 시작 시)
+
+- `warehouse_maps`: 현재 맵(`warehouse-60x40` v1, `graph`는 맵 JSON v1)이 없으면 넣습니다.
+- `robots`: `AMR-0001`부터 설정한 로봇 수(`robofleet.sim.robot-count`)만큼 없는 행을 넣습니다. 로봇 수를 줄여도 지우지 않습니다(이력이 참조).
+- `alarms`: 시작할 때 이전 실행에서 열려 있던 알람(`ACTIVE` · `ACKED`)을 `CLEARED`로 바꿉니다 (시뮬레이터가 새로 시작하므로).
 
 ## 다음 마이그레이션 예정
 
-| 버전 | 시기 | 내용 | 근거 |
+| 버전 | 언제 | 내용 | 근거 |
 | :--- | :--- | :--- | :--- |
-| `V2` | 2주차 (명령 API) | `robot_commands`에 `sent_at` · `acked_at` 추가 | REST 초안의 명령 단계 시각 (H02 상세, ADR 0015) |
+| `V2` | 명령 API를 만들 때 | `robot_commands`에 `sent_at` · `acked_at` 추가 | REST 초안의 명령 단계 시각 (H02 상세, ADR 0015) |
