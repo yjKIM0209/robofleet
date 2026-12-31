@@ -261,4 +261,31 @@ class AlarmFlowTest {
         assertThat(sendFrom("https://example.com", "GET", "/api/v1/alarms?size=1").statusCode())
                 .isEqualTo(403);
     }
+
+    @Test
+    void 장애_시나리오를_넣으면_실제_시뮬레이터에서_알람이_생긴다() throws Exception {
+        FleetWebSocketTest.Recorder recorder = connect();
+        HttpResponse<String> injected = send("POST", "/api/v1/sim/scenarios/robot-fault");
+        assertThat(injected.statusCode()).isEqualTo(202);
+        JsonNode result = json.readTree(injected.body());
+        assertThat(result.path("scenario").asString()).isEqualTo("robot-fault");
+        String robot = result.path("robots").get(0).asString();
+        assertThat(robot.matches("AMR-\\d{4}")).isTrue();
+
+        JsonNode fault;
+        do {
+            fault = nextEvent(recorder, "ALARM_RAISED", AlarmType.ROBOT_FAULT).path("payload");
+        } while (!fault.path("robotCode").asString().equals(robot)); // 이전 실행의 장애 로봇 건너뜀
+        assertThat(fault.path("severity").asString()).isEqualTo("CRITICAL");
+        assertThat(fault.path("detail").path("component").asString().isEmpty()).isFalse();
+
+        HttpResponse<String> drain = send("POST", "/api/v1/sim/scenarios/battery-drain");
+        assertThat(drain.statusCode()).isEqualTo(202);
+        assertThat(json.readTree(drain.body()).path("robots").size()).isEqualTo(3);
+
+        HttpResponse<String> unknown = send("POST", "/api/v1/sim/scenarios/meteor");
+        assertThat(unknown.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(unknown.body()).path("detail").asString().contains("deadlock"))
+                .isTrue();
+    }
 }

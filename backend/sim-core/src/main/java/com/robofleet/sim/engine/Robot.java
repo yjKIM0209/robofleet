@@ -54,6 +54,12 @@ final class Robot {
     /** 이 틱 이후에 다시 경로를 계산할 수 있음 */
     long replanAfterTick;
 
+    /** 배터리 급감 시나리오: 이 값까지 빠르게 떨어짐 (-1 = 아님) */
+    double drainTarget = -1;
+
+    /** 장애 시나리오로 멈춘 부위 (상태 ERROR일 때만, 없으면 null) */
+    FaultComponent fault;
+
     Robot(int index) {
         this.index = index;
     }

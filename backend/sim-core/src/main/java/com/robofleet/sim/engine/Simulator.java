@@ -23,6 +23,7 @@ import java.util.stream.IntStream;
  *   <li>동시 운행 상한: 미션 중인 로봇이 {@link SimConfig#maxActive()}보다 적을 때만 새 미션을 배정합니다.
  *   <li>주차: 일이 없으면 가장 가까운 빈 선반 칸(통과 전용 열 제외) 아래로 갑니다. 배터리가 낮으면 충전소로 갑니다.
  *   <li>막힘: 1초 넘게 막히면 WAITING, 2.5초 넘으면 막힌 칸을 피해 경로를 다시 계산합니다 (3초에 한 번).
+ *   <li>장애 시나리오: {@link #inject}로 데드락 · 배터리 급감 · 로봇 장애를 넣습니다 (시연용, 별도 난수).
  * </ul>
  *
  * <p>결정적입니다: 같은 맵 · 설정 · 시드면 같은 결과입니다. 시스템 시계를 읽지 않고, 난수는 시드 고정 {@link SplittableRandom} 하나만 쓰며,
@@ -76,6 +77,24 @@ public final class Simulator implements FleetSimulation {
     /** 충전을 마치는 배터리 */
     static final double CHARGED = 90;
 
+    /**
+     * 데드락 시나리오 로봇이 우회 경로를 다시 계산하기까지 (6초): 3초 뒤 DEADLOCK 알람이 뜨고, 3초 더 보인 뒤 풀립니다 (화면설계서 M03 "자동 해소
+     * 모드에서는 3초 뒤 우회 경로로 해소").
+     */
+    static final int SCENARIO_HOLD_TICKS = 60;
+
+    /** 배터리 급감 시나리오의 소모 속도 (%/초) */
+    static final double DRAIN_BOOST_PER_SEC = 8;
+
+    /** 배터리 급감 시나리오가 떨어뜨리는 값 (20% 미만 MINOR, 마지막은 10% 미만 MAJOR) */
+    static final double[] DRAIN_TARGETS = {16, 12, 7};
+
+    /** 데드락 시나리오 자리를 가까운 후보 몇 곳 중에서 고름 */
+    static final int DEADLOCK_SITE_CHOICES = 5;
+
+    /** 시나리오 고르기용 난수의 시드를 본 시드와 다르게 (본 난수 흐름은 건드리지 않음) */
+    private static final long SCENARIO_SEED_SALT = 0x5CE7A1105EEDL;
+
     private final SimConfig config;
     private final WarehouseMap map;
     private final TrafficRules rules;
@@ -83,6 +102,10 @@ public final class Simulator implements FleetSimulation {
     private final RuleChecker checker;
     private final AlarmMonitor alarms = new AlarmMonitor();
     private final SplittableRandom random;
+
+    /** 시나리오에서 로봇 · 자리를 고를 때만 씁니다. 시나리오를 넣지 않은 실행은 이 난수가 없던 때와 똑같이 움직입니다 */
+    private final SplittableRandom scenarioRandom;
+
     private final Robot[] robots;
 
     /** 칸 → 그 칸(또는 다음 칸으로 예약)을 차지한 로봇, 없으면 -1 */
@@ -112,6 +135,7 @@ public final class Simulator implements FleetSimulation {
         this.paths = new PathFinder(rules, n);
         this.checker = new RuleChecker(rules, n);
         this.random = new SplittableRandom(seed);
+        this.scenarioRandom = new SplittableRandom(seed ^ SCENARIO_SEED_SALT);
         this.occupant = new int[n];
         this.reservedBy = new int[n];
         this.blocked = new boolean[n];
@@ -339,6 +363,12 @@ public final class Simulator implements FleetSimulation {
     // ───────── 틱 안의 로봇 처리 ─────────
 
     private void step(Robot o) {
+        if (o.drainTarget >= 0) {
+            o.battery = Math.max(o.drainTarget, o.battery - DRAIN_BOOST_PER_SEC * DT);
+            if (o.battery <= o.drainTarget) {
+                o.drainTarget = -1;
+            }
+        }
         switch (o.status) {
             case ERROR, OFFLINE, PAUSED -> {}
             case CHARGING -> {
@@ -487,6 +517,156 @@ public final class Simulator implements FleetSimulation {
             return;
         }
         goPark(o);
+    }
+
+    // ───────── 장애 시나리오 ─────────
+
+    /**
+     * 장애 시나리오를 넣습니다 (설계서 9-3, 화면설계서 P01-3). 틱 스레드에서 틱 사이에만 부릅니다. 영향을 받은 로봇 번호(텔레메트리 robotIndex)를
+     * 돌려주고, 지금 넣을 자리 · 로봇이 없으면 빈 목록입니다.
+     */
+    public List<Integer> inject(Scenario scenario) {
+        return switch (scenario) {
+            case DEADLOCK -> injectDeadlock();
+            case BATTERY_DRAIN -> injectBatteryDrain();
+            case ROBOT_FAULT -> injectFault();
+        };
+    }
+
+    /**
+     * 통과 전용 선반 열(양방향)의 위아래로 붙은 선반 칸 두 개에 빈 로봇 2대를 마주 보게 세웁니다. 위 로봇은 아래 통로로, 아래 로봇은 위 통로로 가려 해 서로의
+     * 칸을 기다립니다. 로봇은 그 자리에서 가장 가까운 주차 로봇 2대를 옮겨 오고(옮기는 거리가 짧은 자리 몇 곳 중 하나), {@link
+     * #SCENARIO_HOLD_TICKS} 동안 우회 경로를 계산하지 않습니다.
+     */
+    private List<Integer> injectDeadlock() {
+        int w = map.width();
+        record Site(int top, Robot a, Robot b, int cost) {}
+        List<Site> sites = new ArrayList<>();
+        for (int c : map.passThroughColumns()) {
+            for (int r = 1; r + 2 < map.height(); r++) {
+                int top = r * w + c;
+                int bottom = top + w;
+                boolean pair =
+                        rules.isRack(top)
+                                && rules.isRack(bottom)
+                                && !rules.isRack(top - w)
+                                && !rules.isRack(bottom + w);
+                if (!pair || !free(top) || !free(bottom)) {
+                    continue;
+                }
+                Robot a = null;
+                Robot b = null;
+                int da = Integer.MAX_VALUE;
+                int db = Integer.MAX_VALUE;
+                for (Robot o : robots) {
+                    if (!spare(o)) {
+                        continue;
+                    }
+                    int d = gridDistance(o.cell, top);
+                    if (d < da) {
+                        b = a;
+                        db = da;
+                        a = o;
+                        da = d;
+                    } else if (d < db) {
+                        b = o;
+                        db = d;
+                    }
+                }
+                if (b != null) {
+                    sites.add(new Site(top, a, b, da + db));
+                }
+            }
+        }
+        if (sites.isEmpty()) {
+            return List.of();
+        }
+        sites.sort((x, y) -> Integer.compare(x.cost(), y.cost()));
+        Site site =
+                sites.get(scenarioRandom.nextInt(Math.min(DEADLOCK_SITE_CHOICES, sites.size())));
+        int top = site.top();
+        int bottom = top + w;
+        face(site.a(), top, new int[] {bottom, bottom + w});
+        face(site.b(), bottom, new int[] {top, top - w});
+        return List.of(site.a().index, site.b().index);
+    }
+
+    /** 로봇을 cell에 세우고 route 첫 칸을 바라보게 합니다 (목적지 = route 끝, 닿으면 다시 주차하러 감). */
+    private void face(Robot o, int cell, int[] route) {
+        releaseGoal(o);
+        o.parked = false;
+        put(o, cell);
+        MapNode from = map.node(cell);
+        MapNode to = map.node(route[0]);
+        o.heading = Math.atan2(to.y() - from.y(), to.x() - from.x());
+        o.task = Task.NONE;
+        o.goal = route[route.length - 1];
+        o.setRoute(route);
+        o.status = RobotStatus.MOVING;
+        o.waitTicks = 0;
+        o.blockedBy = -1;
+        o.replanAfterTick = tick + SCENARIO_HOLD_TICKS;
+    }
+
+    /** 운행 중인 로봇 최대 3대의 배터리를 빠르게 떨어뜨립니다 ({@link #DRAIN_TARGETS}). */
+    private List<Integer> injectBatteryDrain() {
+        List<Robot> pool = new ArrayList<>();
+        for (Robot o : robots) {
+            if (o.status == RobotStatus.MOVING
+                    && o.task.isMission()
+                    && o.battery >= ASSIGN_MIN
+                    && o.drainTarget < 0
+                    && o.fault == null) {
+                pool.add(o);
+            }
+        }
+        List<Integer> hit = new ArrayList<>();
+        for (int k = 0; k < DRAIN_TARGETS.length && !pool.isEmpty(); k++) {
+            Robot o = pool.remove(scenarioRandom.nextInt(pool.size()));
+            o.drainTarget = DRAIN_TARGETS[k];
+            hit.add(o.index);
+        }
+        return hit;
+    }
+
+    /** 운행 중인 로봇 1대를 그 자리에서 장애(ERROR)로 멈춥니다. 고장 부위는 무작위. RESET 명령 전까지 장애물로 남습니다. */
+    private List<Integer> injectFault() {
+        List<Robot> pool = new ArrayList<>();
+        for (Robot o : robots) {
+            if (o.status == RobotStatus.MOVING && o.task.isMission() && o.fault == null) {
+                pool.add(o);
+            }
+        }
+        if (pool.isEmpty()) {
+            return List.of();
+        }
+        Robot o = pool.get(scenarioRandom.nextInt(pool.size()));
+        FaultComponent[] parts = FaultComponent.values();
+        o.fault = parts[scenarioRandom.nextInt(parts.length)];
+        o.status = RobotStatus.ERROR;
+        o.waitTicks = 0;
+        o.blockedBy = -1;
+        return List.of(o.index);
+    }
+
+    /** 데드락 시나리오에 데려올 수 있는 로봇: 선반 아래 주차해 쉬는 빈 로봇 (배터리 넉넉) */
+    private static boolean spare(Robot o) {
+        return o.status == RobotStatus.IDLE
+                && o.parked
+                && !o.loaded
+                && o.task == Task.NONE
+                && o.battery >= ASSIGN_MIN
+                && o.fault == null;
+    }
+
+    /** 아무도 서 있지 않고 · 예약하지 않은 칸 */
+    private boolean free(int cell) {
+        return occupant[cell] < 0 && reservedBy[cell] < 0;
+    }
+
+    private int gridDistance(int a, int b) {
+        int w = map.width();
+        return Math.abs(a / w - b / w) + Math.abs(a % w - b % w);
     }
 
     // ───────── 배차 · 목적지 ─────────

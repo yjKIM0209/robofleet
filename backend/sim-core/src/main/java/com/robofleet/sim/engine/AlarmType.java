@@ -8,7 +8,7 @@ public enum AlarmType {
     COLLISION_RISK,
     /** 배터리 20% 미만 (10% 미만이면 MAJOR) */
     LOW_BATTERY,
-    /** 장애 시나리오 주입 (시나리오 주입 작업에서 추가) */
+    /** 장애 시나리오로 멈춘 로봇 (고장 부위 포함). RESET 명령으로 해소 */
     ROBOT_FAULT,
     /** WAITING 30초 이상 */
     LONG_WAIT,

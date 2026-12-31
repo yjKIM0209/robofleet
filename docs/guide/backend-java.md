@@ -29,8 +29,8 @@ com.robofleet.api
 │              (인코더는 녹화기도 같이 쓰도록 sim-core의 com.robofleet.sim.protocol.TelemetryEncoder)
 ├─ robot/      FleetDirectory — 맵 · 로봇 시드(AMR-0001~), 로봇 번호 ↔ robots.id · 코드
 ├─ alarm/      AlarmService(저장 스레드 · 확인 · 조회) · AlarmController · AlarmRepository(조건부 UPDATE)
+├─ sim/        SimulationRunner(스케줄러와 sim-core를 잇는 유일한 곳, 시나리오 큐) · SimController(장애 시나리오 주입)
 ├─ command/  mission/  map/  auth/  export/
-├─ sim/        SimulationRunner — 스케줄러와 sim-core를 잇는 유일한 곳
 └─ common/     인증 · 권한 · 오류 응답 · Idempotency · 엑셀 · 보관 정리 · 공개 데모 보호 · health (템플릿 후보)
 ```
 
@@ -58,6 +58,9 @@ com.robofleet.api
   스키마를 바꾸면 `docs/erd/schema.md`(ERD · 설계서와 다른 점)도 같은 PR에서 고칩니다. 라이브 서버 데이터는 데모 데이터라 시작할 때 시드로 다시 만듭니다.
 - `spring.jpa.open-in-view=false`. 지연 로딩은 트랜잭션 안에서만, 목록은 fetch join · DTO 조회로 N+1을 막습니다.
 - 트랜잭션은 service 메서드 단위. 조회는 `@Transactional(readOnly = true)`.
+- **시뮬레이터를 바꾸는 요청은 큐로 넘깁니다.** 장애 시나리오(`POST /sim/scenarios/{name}`)는 `SimulationRunner.inject`가 대기열에 넣고,
+  틱 스레드가 다음 틱 앞에서(접속자가 없어 틱을 건너뛸 때도) 넣은 뒤 결과를 `CompletableFuture`로 돌려줍니다. 컨트롤러는 최대 2초 기다립니다.
+  원격 명령도 같은 길을 씁니다.
 - **틱 스레드는 DB를 기다리지 않습니다.** 알람 · 미션 · 명령 이벤트는 비동기 큐로 넘겨 별도 스레드가 묶어서 저장합니다.
   알람은 `SimEventListener`(틱 스레드는 넣기만) → `alarm-writer` 스레드가 최대 200건씩 한 트랜잭션으로 저장하고, 커밋한 뒤 WebSocket으로 알립니다.
 - **같은 행을 두 스레드가 바꾸면 조건부 UPDATE 한 번으로** 합니다 (`WHERE status = 'ACTIVE'` 등). 읽고-고치고-저장하면 서로의 값을 덮어씁니다.

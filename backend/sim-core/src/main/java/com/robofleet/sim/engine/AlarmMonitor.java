@@ -13,7 +13,7 @@ import java.util.Map;
  * 알람 감지 (설계서 6-3 · 9-3). 틱마다 로봇 상태를 보고 "지금 참인 알람" 목록을 만든 뒤, 이전 목록과 비교해 발생 · 변경 · 해소 이벤트를 냅니다.
  *
  * <ul>
- *   <li>매 틱: 규칙 위반 · 배터리 부족 · 장기 대기
+ *   <li>매 틱: 규칙 위반 · 배터리 부족 · 장기 대기 · 로봇 장애(장애 시나리오)
  *   <li>1초마다: 데드락(대기 그래프 순환이 3초 이상 지속) · 충돌 위험(두 로봇 중심 0.8m 미만)
  *   <li>같은 알람은 키({@link SimAlarm#key()})로 알아보고, 심각도가 바뀔 때만 변경 이벤트를 냅니다.
  * </ul>
@@ -46,6 +46,7 @@ final class AlarmMonitor {
         sync(tick, AlarmType.RULE_VIOLATION, ruleViolations(robots, check));
         sync(tick, AlarmType.LOW_BATTERY, lowBattery(robots));
         sync(tick, AlarmType.LONG_WAIT, longWait(robots));
+        sync(tick, AlarmType.ROBOT_FAULT, robotFaults(robots));
         if (tick % CHECK_EVERY_TICKS == 0) {
             sync(tick, AlarmType.DEADLOCK, deadlocks(tick, robots));
             sync(tick, AlarmType.COLLISION_RISK, collisionRisks(robots));
@@ -148,6 +149,27 @@ final class AlarmMonitor {
                                     o.waitTicks / SimConstants.TICK_HZ,
                                     "nodeId",
                                     o.cell)));
+        }
+        return out;
+    }
+
+    /** 장애 시나리오로 멈춘 로봇 (CRITICAL, 고장 부위 포함). 장애 상태를 벗어나면(RESET) 해소 */
+    private static Map<String, SimAlarm> robotFaults(Robot[] robots) {
+        Map<String, SimAlarm> out = new LinkedHashMap<>();
+        for (Robot o : robots) {
+            if (o.status != RobotStatus.ERROR || o.fault == null) {
+                continue;
+            }
+            String key = "ROBOT_FAULT:" + o.index;
+            out.put(
+                    key,
+                    new SimAlarm(
+                            key,
+                            AlarmType.ROBOT_FAULT,
+                            AlarmSeverity.CRITICAL,
+                            o.index,
+                            List.of(o.index),
+                            Map.of("component", o.fault.name(), "nodeId", o.cell)));
         }
         return out;
     }

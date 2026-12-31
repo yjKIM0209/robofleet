@@ -430,7 +430,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 장애 시나리오 주입 (deadlock · battery-drain · robot-fault) */
+        /**
+         * 장애 시나리오 주입 (deadlock · battery-drain · robot-fault)
+         * @description deadlock: 통과 전용 선반 열에 빈 로봇 2대를 마주 세움 → 3초 뒤 DEADLOCK, 자동 해소면 3초 뒤 우회. battery-drain: 운행 로봇 3대 배터리 급감 → LOW_BATTERY (한 대는 MAJOR), 충전을 시작하면 해소. robot-fault: 운행 로봇 1대 장애 → ROBOT_FAULT (고장 부위 무작위), RESET 명령으로 해소. 넣을 자리 · 로봇이 없거나 부하 측정 모드면 409.
+         */
         post: operations["injectScenario"];
         delete?: never;
         options?: never;
@@ -1709,6 +1712,7 @@ export interface operations {
                     "application/json": components["schemas"]["ScenarioResult"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
