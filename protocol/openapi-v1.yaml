@@ -1,6 +1,6 @@
 # RoboFleet 2D REST API v1 — 초안 (0-5)
 # 사람이 읽는 설명은 openapi-v1.md, 설계 근거는 설계서 7-1 · 7-2 · 9-5, 화면설계서 6장 "데이터" 열입니다.
-# 2주차에 컨트롤러가 생기면 백엔드 springdoc 출력이 이 파일을 대신합니다. 스키마 이름은 Java DTO(record) 이름과 같게 둡니다.
+# 백엔드 컨트롤러는 이 파일과 같은 모양 · 설명을 따르고, 나중에는 springdoc 출력이 이 파일을 대신합니다. 스키마 이름은 Java DTO(record) 이름과 같게 둡니다.
 openapi: 3.1.0
 info:
   title: RoboFleet 2D API
@@ -459,6 +459,9 @@ paths:
       tags: [alarms]
       operationId: listAlarms
       summary: 알람 목록 · 이력 (보관 30일). 알람 콘솔은 status=ACTIVE&status=ACKED로 부릅니다
+      description: >-
+        기간(from)이 없으면 최근 24시간입니다. 단, 열린 알람만(status가 ACTIVE · ACKED뿐) 찾으면 시작 시각 없이 모두 돌려줍니다 —
+        알람 콘솔이 하루 넘게 켜져 있는 알람을 놓치지 않게.
       parameters:
         - name: status
           in: query

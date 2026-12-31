@@ -1,17 +1,21 @@
 import { Application, Container } from 'pixi.js';
 import { useEffect, useRef } from 'react';
+import { PREVIEW_FLEET } from '@/mock/previewFleet';
 import { loadBundledMapV1, type WarehouseMapV1 } from '@/protocol/map';
+import { AlarmLayer, createAlarmRingTextures } from './alarmLayer';
+import { alarmOverlay } from './alarmOverlay';
 import { MapCamera } from './camera';
 import { FleetBuffer, createFleetSample } from './fleetBuffer';
 import { countFleet, fleetStats, type FleetStats } from './fleetStats';
+import { fleetLink } from './fleetLink';
 import { startFleetWorker } from './fleetWorker';
 import { setMapController } from './mapController';
 import { createMapBase, createRackFrames } from './mapLayer';
 import { MAP_PALETTE, type MapPalette } from './palette';
 import { RobotLayer, createRobotTextures } from './robotLayer';
 
-/** 미리보기(목 데이터) 규모: 보유 1,000대 · 동시 운행 상한 100대 (설계서 6-6 기본값) */
-const PREVIEW = { robotCount: 1000, activeCount: 100 };
+/** 미리보기(목 데이터) 규모 (Worker 목 피드 시드는 PREVIEW_FLEET.seed와 같은 기본값) */
+const PREVIEW = { robotCount: PREVIEW_FLEET.robotCount, activeCount: PREVIEW_FLEET.activeCount };
 /** 라이브 서버 WebSocket 주소 (.env의 VITE_WS_URL). 비어 있으면 미리보기 데이터만 씁니다 (정적 배포) */
 const LIVE_URL = import.meta.env.VITE_WS_URL?.trim() || null;
 /** 이 조작이 있으면 서버에 ACTIVE를 알립니다 (30분 무조작 종료 방지) */
@@ -25,6 +29,7 @@ const wallClock = () => performance.timeOrigin + performance.now();
 
 /**
  * 관제 맵 캔버스 (화면설계서 M01-3). 데이터는 fleet.worker가 받아(라이브 WebSocket, 없으면 미리보기 목 데이터) 디코딩해 넘깁니다.
+ * 원천 · 서버 이벤트(알람)는 fleetLink로 React 기능에 넘기고, 알람 기능이 정한 고리 · 화살표(alarmOverlay)를 맵 위에 그립니다.
  * React는 캔버스 자리만 만들고, 텔레메트리는 React 상태를 거치지 않고 티커가 FleetBuffer에서 직접 읽어 그립니다.
  * StrictMode에서 effect가 두 번 실행돼도 PixiJS 앱이 하나만 남도록 생성 · 해제를 짝지어 둡니다.
  */
@@ -77,21 +82,40 @@ export function FleetCanvas() {
 
 /** 맵 · 로봇 레이어와 카메라를 붙이고 티커를 돌립니다. 해제 함수를 돌려줍니다. */
 function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette): () => void {
-  // 그리는 순서 = 의미: 바닥 · 선반 → 선반 아래 로봇(반투명) → 선반 틀 → 통로 위 로봇 (설계서 8-3)
+  // 그리는 순서 = 의미: 바닥 · 선반 → 선반 아래 로봇(반투명) → 선반 틀 → 통로 위 로봇 → 알람 표시 (설계서 8-3)
   const world = new Container();
   const underRack = new Container();
   const aboveRack = new Container();
-  world.addChild(createMapBase(map, palette), underRack, createRackFrames(map, palette), aboveRack);
+  const overlay = new Container();
+  world.addChild(
+    createMapBase(map, palette),
+    underRack,
+    createRackFrames(map, palette),
+    aboveRack,
+    overlay,
+  );
   app.stage.addChild(world);
-
-  const camera = new MapCamera(app, world, { width: map.width, height: map.height });
-  const detachCamera = camera.attach();
-  setMapController(camera);
 
   const buffer = new FleetBuffer();
   let sample = createFleetSample(PREVIEW.robotCount);
   const textures = createRobotTextures(app.renderer);
   const robots = new RobotLayer(map, textures, underRack, aboveRack);
+  const ringTextures = createAlarmRingTextures(app.renderer);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const alarms = new AlarmLayer(ringTextures, overlay, () => reducedMotion.matches);
+
+  const camera = new MapCamera(app, world, { width: map.width, height: map.height });
+  const detachCamera = camera.attach();
+  setMapController({
+    zoomIn: () => camera.zoomIn(),
+    zoomOut: () => camera.zoomOut(),
+    fit: () => camera.fit(),
+    focusRobot(robot) {
+      if (robot < 0 || robot >= sample.count) return false; // 아직 그리지 않았거나 없는 번호
+      camera.focusOn(sample.x[robot], sample.y[robot]);
+      return true;
+    },
+  });
 
   let nextStatsAt = 0;
   let windowStart = wallClock();
@@ -118,7 +142,9 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
         source = info.source;
         maxActive = info.maxActive;
         stressMode = info.stressMode;
+        fleetLink.setSource(info.source, info.seq);
       },
+      onEvent: (event) => fleetLink.event(event),
     },
   );
   const onActivity = () => worker.markActive();
@@ -134,7 +160,10 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
   const tick = () => {
     const now = wallClock();
     const drawn = buffer.sample(now, sample);
-    if (drawn) robots.update(sample);
+    if (drawn) {
+      robots.update(sample);
+      alarms.update(sample, alarmOverlay.get(), now);
+    }
 
     windowFrames++;
     if (now - windowStart >= RATE_WINDOW_MS) {
@@ -168,6 +197,9 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
     setMapController(null);
     detachCamera();
     fleetStats.reset();
+    fleetLink.reset();
+    alarms.destroy();
+    ringTextures.atlas.destroy(true);
     robots.destroy();
     textures.atlas.destroy(true);
   };

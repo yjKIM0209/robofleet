@@ -335,7 +335,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 알람 목록 · 이력 (보관 30일). 알람 콘솔은 status=ACTIVE&status=ACKED로 부릅니다 */
+        /**
+         * 알람 목록 · 이력 (보관 30일). 알람 콘솔은 status=ACTIVE&status=ACKED로 부릅니다
+         * @description 기간(from)이 없으면 최근 24시간입니다. 단, 열린 알람만(status가 ACTIVE · ACKED뿐) 찾으면 시작 시각 없이 모두 돌려줍니다 — 알람 콘솔이 하루 넘게 켜져 있는 알람을 놓치지 않게.
+         */
         get: operations["listAlarms"];
         put?: never;
         post?: never;

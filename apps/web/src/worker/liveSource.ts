@@ -1,6 +1,6 @@
 import type { Schemas } from '@/api/schema';
 import { decodeTelemetry, TelemetryDecodeError, type TelemetryFrame } from '@/protocol/telemetry';
-import { transferList, type FromWorker, type LiveEndReason } from './messages';
+import { isLiveEvent, transferList, type FromWorker, type LiveEndReason } from './messages';
 
 /** 끊긴 뒤 다시 연결하기까지 기다리는 시간. 다섯 번 실패하면 포기합니다 (protocol/ws-v1.md) */
 export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 16000] as const;
@@ -32,7 +32,8 @@ type HelloPayload = Schemas['HelloPayload'];
 
 /**
  * Worker 안의 라이브 데이터 원천: 서버 WebSocket(`/ws/fleet`) → 바이너리 스냅샷 디코딩 → 메인 스레드로 전달 (설계서 7-3 · 8-1).
- * - 접속하면 서버가 HELLO(로봇 수 · 운행 상한)를 먼저 보내고, 이후 100ms마다 전체 스냅샷을 보냅니다.
+ * - 접속하면 서버가 HELLO(로봇 수 · 운행 상한 · 현재 이벤트 순번)를 먼저 보내고, 이후 100ms마다 전체 스냅샷을 보냅니다.
+ * - 알람 이벤트(ALARM_RAISED · ALARM_UPDATED)는 해석하지 않고 그대로 메인 스레드에 넘깁니다 (순번 확인 · 캐시 반영은 메인 쪽).
  * - 숨긴 탭: 서버에 VIEW를 알려 1Hz로만 받고, 최신 1개만 들고 있다가 다시 보이면 reset 후 넘깁니다.
  * - 끊기면 1 → 2 → 4 → 8 → 16초 뒤 다시 연결, 다섯 번 실패하면 포기합니다.
  *   한 번도 연결되지 않았거나(서버 없음) 접속자가 많거나(4001) 무조작으로 끊기면(4002) 바로 포기합니다.
@@ -101,13 +102,17 @@ export class LiveSource {
   }
 
   private onText(text: string): void {
-    let message: { type?: unknown; payload?: unknown };
+    let message: { type?: unknown; seq?: unknown; payload?: unknown };
     try {
       message = JSON.parse(text) as typeof message;
     } catch {
       return;
     }
-    if (message.type !== 'HELLO') return; // 알람 · 명령 이벤트는 해당 화면을 만들 때 받습니다
+    if (isLiveEvent(message)) {
+      this.deps.post({ type: 'event', event: message }); // 숨긴 탭에서도 넘김 (알람 목록은 탭과 무관하게 맞아야 함)
+      return;
+    }
+    if (message.type !== 'HELLO') return; // 명령 · 미션 이벤트는 해당 화면을 만들 때 받습니다
     const hello = message.payload as HelloPayload;
     if (this.everConnected) this.deps.post({ type: 'reset' }); // 다시 연결됨: 끊긴 동안의 보간을 버림
     this.everConnected = true;
@@ -118,6 +123,7 @@ export class LiveSource {
       robotCount: hello.sim.robotCount,
       maxActive: hello.sim.maxActive,
       stressMode: hello.sim.stressMode,
+      seq: hello.seq,
     });
   }
 

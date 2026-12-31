@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FOCUS_SCALE,
   KEEP_VISIBLE_PX,
   MAX_SCALE,
   clampView,
   fitView,
+  focusView,
   panBy,
   scaleLimits,
   toWorld,
@@ -48,5 +50,20 @@ describe('맵 카메라 (M01-3 · M01-4)', () => {
     expect(back.x + world.width * back.scale).toBeCloseTo(KEEP_VISIBLE_PX, 6);
     const near = clampView(panBy(v, 30, -20), screen, world);
     expect([near.x, near.y]).toEqual([v.x + 30, v.y - 20]);
+  });
+
+  it('위치 보기: 그 점이 화면 가운데 오고, 작게 보고 있었으면 확대하되 더 크게 보고 있었으면 그대로', () => {
+    const v = fitView(screen, world, 1);
+    const limits = scaleLimits(screen, world, 1);
+    const f = focusView(v, screen, 12.5, 30.5, limits);
+    expect(f.scale).toBe(FOCUS_SCALE);
+    const center = toWorld(f, screen.width / 2, screen.height / 2);
+    expect(center.x).toBeCloseTo(12.5, 6);
+    expect(center.y).toBeCloseTo(30.5, 6);
+    const close = { scale: 60, x: 0, y: 0 };
+    expect(focusView(close, screen, 1, 1, limits).scale).toBe(60);
+    // 맵 모서리라도 clampView 뒤에 맵이 화면에 남는다
+    const corner = clampView(focusView(v, screen, 0, 0, limits), screen, world);
+    expect(toWorld(corner, screen.width / 2, screen.height / 2).x).toBeCloseTo(0, 6);
   });
 });

@@ -6,6 +6,7 @@ import com.robofleet.sim.map.NodeType;
 import com.robofleet.sim.map.Station;
 import com.robofleet.sim.map.WarehouseMap;
 import com.robofleet.sim.protocol.RobotTelemetry;
+import com.robofleet.sim.protocol.TelemetryFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -152,12 +153,23 @@ public final class Simulator implements FleetSimulation {
         alarms.update(tick, robots, lastCheck);
     }
 
-    /** 현재 스냅샷 (로봇 번호 순서 = 텔레메트리 robotIndex). flags bit0 = 짐 있음. */
+    /**
+     * 현재 스냅샷 (로봇 번호 순서 = 텔레메트리 robotIndex). flags bit0 = 짐 있음, bit1 = 켜져 있는 알람에 걸린 로봇 (관련 로봇 포함).
+     */
     @Override
     public List<RobotTelemetry> telemetry() {
+        boolean[] alarmed = new boolean[robots.length];
+        for (SimAlarm alarm : alarms.active()) {
+            for (int robot : alarm.related()) {
+                alarmed[robot] = true;
+            }
+        }
         List<RobotTelemetry> out = new ArrayList<>(robots.length);
         for (Robot o : robots) {
             int battery = (int) Math.max(0, Math.min(100, Math.floor(o.battery)));
+            int flags =
+                    (o.loaded ? TelemetryFormat.FLAG_LOADED : 0)
+                            | (alarmed[o.index] ? TelemetryFormat.FLAG_ALARM : 0);
             out.add(
                     new RobotTelemetry(
                             o.index,
@@ -166,7 +178,7 @@ public final class Simulator implements FleetSimulation {
                             o.heading,
                             battery,
                             o.status.code,
-                            o.loaded ? 1 : 0));
+                            flags));
         }
         return out;
     }

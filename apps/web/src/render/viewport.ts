@@ -61,6 +61,21 @@ export function clampView(view: View, screen: Size, world: Size): View {
   };
 }
 
+/** 위치 보기(화면설계서 M01-6 · M03)로 옮길 때 최소 배율 (1m당 px, 로봇 0.6m ≈ 19px) */
+export const FOCUS_SCALE = 32;
+
+/** 월드 점 (x, y)가 화면 가운데 오게. 지금보다 작게 보고 있었으면 FOCUS_SCALE까지 확대합니다 (배율은 limits 안으로). */
+export function focusView(
+  view: View,
+  screen: Size,
+  x: number,
+  y: number,
+  limits: ScaleLimits,
+): View {
+  const scale = Math.min(limits.max, Math.max(limits.min, view.scale, FOCUS_SCALE));
+  return { scale, x: screen.width / 2 - x * scale, y: screen.height / 2 - y * scale };
+}
+
 /** 화면 점 → 월드 점 (m) */
 export function toWorld(view: View, sx: number, sy: number): { x: number; y: number } {
   return { x: (sx - view.x) / view.scale, y: (sy - view.y) / view.scale };
