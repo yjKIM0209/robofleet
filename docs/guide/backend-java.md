@@ -25,7 +25,7 @@
 
 ```text
 com.robofleet.api
-├─ realtime/   FleetWebSocketHandler, SessionRegistry, TelemetryBroadcaster
+├─ realtime/   FleetWebSocketHandler, SessionRegistry, TelemetryBroadcaster, FleetClient(세션별 전송), WebSocketConfig
 │              (인코더는 녹화기도 같이 쓰도록 sim-core의 com.robofleet.sim.protocol.TelemetryEncoder)
 ├─ command/  alarm/  mission/  map/  auth/  export/
 ├─ sim/        SimulationRunner — 스케줄러와 sim-core를 잇는 유일한 곳
@@ -62,8 +62,11 @@ com.robofleet.api
 
 ## 5. WebSocket 서버 (설계서 7-2 · 9-4 · 13-3)
 
-- 스냅샷은 틱마다 **한 번만 인코딩**해서 같은 `BinaryMessage`를 모든 세션에 보냅니다.
-- 세션마다 `ConcurrentWebSocketSessionDecorator`(전송 제한 1초, 버퍼 512KB, 초과 시 오래된 메시지 버림)를 씌웁니다. 느린 세션 하나가 전체를 막지 않게.
+- 스냅샷은 틱마다 **한 번만 인코딩**하고, 세션마다 `ByteBuffer.duplicate()`로 같은 바이트를 넘깁니다 (전송이 버퍼 위치를 옮기므로 하나를 같이 쓰지 않음).
+- **세션마다 전송 전용 스레드 + 대기열 32개**(`FleetClient`). 틱 스레드는 넣기만 하고, 차면 가장 오래된 메시지를 버립니다.
+  한 메시지를 1초 넘게 보내는 세션은 1초 점검에서 끊습니다(4500). 느린 세션 하나가 틱 · 다른 세션을 막지 않게 (ADR 0017 — 설계서의 데코레이터 대신).
+  **세션에 직접 `sendMessage`하지 말고** 항상 `FleetClient.offer`로 넣습니다 (서블릿 WebSocket은 동시에 두 메시지를 보낼 수 없음).
+- 설정은 `robofleet.sim.*`(시드 · 로봇 수 · 운행 상한 · 접속 0명이면 정지) · `robofleet.ws.*`(상한 · 무조작 · ping · 전송 제한 · 허용 웹 주소), `application.yml`에 기본값과 설명이 있습니다.
 - **무료 서버 부하 예산**: 동시 세션 20개(넘으면 종료 코드 4001), `VIEW visible:false` 세션은 1Hz, 30분 동안 `ACTIVE`가 없으면 4002로 종료.
   공개 서버(`ROBOFLEET_PUBLIC_DEMO=true`)에서는 부하 측정 모드 요청을 거부합니다.
 - 접속은 1회용 티켓(30초)으로 인증합니다. URL에 JWT를 남기지 않습니다.

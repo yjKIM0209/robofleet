@@ -5,16 +5,32 @@ import type { TelemetryFrame } from '@/protocol/telemetry';
  * 텔레메트리 프레임의 필드별 배열은 복사하지 않고 넘깁니다 (postMessage 두 번째 인자 = transferList).
  */
 export type ToWorker =
-  /** 데이터 원천 시작. 지금은 미리보기(목 데이터)만 있고, 라이브(WebSocket)는 같은 자리에 붙습니다 */
-  | { type: 'start'; source: 'preview'; robotCount: number; activeCount: number }
+  /**
+   * 데이터 원천 시작. `liveUrl`이 있으면 서버 WebSocket에 먼저 붙고, 쓸 수 없으면 미리보기(목 데이터)로 바꿉니다.
+   * `robotCount` · `activeCount`는 미리보기 규모입니다 (라이브는 서버 HELLO 값을 씀).
+   */
+  | { type: 'start'; liveUrl: string | null; robotCount: number; activeCount: number }
   /** 탭 보임 · 숨김 (protocol/ws-v1.md VIEW와 같은 뜻) */
   | { type: 'view'; visible: boolean }
+  /** 사용자 조작 (protocol/ws-v1.md ACTIVE). 메인 스레드가 1분에 한 번으로 줄여 보냅니다 */
+  | { type: 'active' }
   | { type: 'stop' };
+
+/** 라이브를 그만둔 이유: 서버 없음 · 접속자 많음(4001) · 무조작(4002) · 다시 연결 5회 실패 */
+export type LiveEndReason = 'unreachable' | 'full' | 'idle' | 'lost';
 
 export type FromWorker =
   | { type: 'frame'; frame: TelemetryFrame; bytes: number }
   /** 시간이 건너뛰었음 — 받는 쪽은 보간 버퍼를 비웁니다 */
   | { type: 'reset' }
+  /** 데이터 원천이 정해짐 · 바뀜. 라이브면 서버 HELLO의 로봇 수 · 운행 상한, 미리보기로 바뀌었으면 그 이유 */
+  | {
+      type: 'source';
+      source: 'live' | 'preview';
+      robotCount: number;
+      maxActive: number;
+      reason?: LiveEndReason;
+    }
   | { type: 'error'; message: string };
 
 /** 프레임의 배열 버퍼 목록 (넘기고 나면 Worker 쪽 배열은 비게 됩니다) */

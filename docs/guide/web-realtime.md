@@ -17,15 +17,18 @@ WebSocket ─▶ fleet.worker.ts ─(transfer, 복사 없음)─▶ FleetBuffer(
 - **PixiJS 티커**가 `FleetBuffer`를 직접 읽어 그립니다. React를 거치지 않습니다.
 - **React**는 4Hz로 요약(선택 로봇 상세, 상태별 대수)만 구독합니다.
 
-**지금 상태**: 서버 대신 Worker 안의 목 피드가 데이터 원천입니다. Worker가 10Hz 프레임을 만들어 디코딩하고, 필드별 배열을 복사 없이 넘깁니다.
-메인 스레드는 받은 배열을 `FleetBuffer`에 넣고 그리기만 합니다. 서버가 생기면 `PreviewSource` 자리에 WebSocket 수신이 들어가고, 나머지는 그대로입니다.
+**지금 상태**: Worker가 `VITE_WS_URL`(로컬 `ws://localhost:8080/ws/fleet`)로 서버에 먼저 붙습니다(`LiveSource`). 서버가 응답하지 않으면 바로,
+연결 뒤 끊기면 다섯 번 다시 연결해 보고 Worker 안의 목 피드(`PreviewSource`)로 바꿉니다 (ADR 0017). 어느 원천이든 디코딩한 필드별 배열을 복사 없이 넘기고,
+메인 스레드는 받은 배열을 `FleetBuffer`에 넣고 그리기만 합니다. 지금 원천은 헤더 배지와 상태줄(`fleetStats.source`)에 나옵니다.
+정적 배포(Cloudflare Pages)는 `VITE_WS_URL`이 비어 있어 미리보기만 씁니다.
 
 | 파일 | 하는 일 |
 | :--- | :--- |
-| `worker/fleet.worker.ts` | Worker 진입점. `start` · `view` · `stop` 메시지를 받아 데이터 원천을 돌림 |
+| `worker/fleet.worker.ts` | Worker 진입점. `start` · `view` · `active` · `stop` 메시지를 받아 라이브 원천을 돌리고, 라이브가 끝나면 미리보기로 바꿈 |
+| `worker/liveSource.ts` | 라이브 원천: WebSocket → HELLO(로봇 수 · 운행 상한)를 `source`로 알림 → 스냅샷 디코딩 → `postMessage(frame, transferList)`. 숨긴 탭이면 서버에 `VIEW`(1Hz), 최신 1개만 보관. 재접속 1 · 2 · 4 · 8 · 16초 |
 | `worker/fleetSource.ts` | 미리보기 원천: 목 피드 → 바이너리 → `decodeTelemetry` → `postMessage(frame, transferList)`. 숨긴 탭이면 1Hz로 진행하며 최신 1개만 보관, 다시 보이면 `reset` + 지금 시각 프레임 |
-| `worker/messages.ts` | 메인 ↔ Worker 메시지 타입과 `transferList` |
-| `render/fleetWorker.ts` | 메인 쪽: Worker를 띄우고 프레임 · reset을 `FleetCanvas`에 전달. `visibilitychange`를 Worker에 알림 |
+| `worker/messages.ts` | 메인 ↔ Worker 메시지 타입(`frame` · `reset` · `source` · `error`)과 `transferList` |
+| `render/fleetWorker.ts` | 메인 쪽: Worker를 띄우고 프레임 · reset · 원천을 `FleetCanvas`에 전달. `visibilitychange`와 사용자 조작(1분에 한 번 `ACTIVE`)을 Worker에 알림 |
 
 | 파일 | 하는 일 |
 | :--- | :--- |
