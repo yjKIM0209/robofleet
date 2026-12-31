@@ -6,7 +6,7 @@
 
 - 주소: `{VITE_WS_URL}?ticket=<1회용 티켓>` (예: `wss://<라이브 서버>/ws/fleet?ticket=…`). 티켓은 `POST /api/v1/ws-ticket`으로 받고 30초 동안 한 번만 쓸 수 있습니다.
   URL에 JWT를 넣지 않습니다.
-  - **지금 구현**: 티켓 검사는 로그인 · 보안 작업에서 붙입니다. 그 전까지는 티켓 없이 `{VITE_WS_URL}`(로컬 `ws://localhost:8080/ws/fleet`)로 접속하고,
+  - **지금 구현**: 티켓 검사는 로그인 · 보안 작업에서 붙입니다. 그 전까지는 티켓 없이 `{VITE_WS_URL}`(로컬 `ws://localhost:18080/ws/fleet`)로 접속하고,
     서버는 허용한 웹 주소(`robofleet.ws.allowed-origins`, 기본 `http://localhost:[*]`)의 브라우저만 받습니다 (ADR 0017).
 - 프레임 구분: **바이너리 프레임 = 텔레메트리 스냅샷**([`telemetry-v1.md`](telemetry-v1.md)), **텍스트 프레임 = JSON 메시지**.
 - 연결 유지: 서버가 15초마다 ping. 끊기면 클라이언트가 1초 → 2초 → 4초 → 8초 → 16초 간격으로 다시 연결하고, 5회 실패하면 데모 모드로 전환합니다 (ADR 0014).

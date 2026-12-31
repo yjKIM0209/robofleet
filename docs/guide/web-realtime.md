@@ -17,7 +17,7 @@ WebSocket ─▶ fleet.worker.ts ─(transfer, 복사 없음)─▶ FleetBuffer(
 - **PixiJS 티커**가 `FleetBuffer`를 직접 읽어 그립니다. React를 거치지 않습니다.
 - **React**는 4Hz로 요약(선택 로봇 상세, 상태별 대수)만 구독합니다.
 
-**지금 상태**: Worker가 `VITE_WS_URL`(로컬 `ws://localhost:8080/ws/fleet`)로 서버에 먼저 붙습니다(`LiveSource`). 서버가 응답하지 않으면 바로,
+**지금 상태**: Worker가 `VITE_WS_URL`(로컬 `ws://localhost:18080/ws/fleet`)로 서버에 먼저 붙습니다(`LiveSource`). 서버가 응답하지 않으면 바로,
 연결 뒤 끊기면 다섯 번 다시 연결해 보고 Worker 안의 목 피드(`PreviewSource`)로 바꿉니다 (ADR 0017). 어느 원천이든 디코딩한 필드별 배열을 복사 없이 넘기고,
 메인 스레드는 받은 배열을 `FleetBuffer`에 넣고 그리기만 합니다. 지금 원천은 헤더 배지와 상태줄(`fleetStats.source`)에 나옵니다.
 정적 배포(Cloudflare Pages)는 `VITE_WS_URL`이 비어 있어 미리보기만 씁니다.
