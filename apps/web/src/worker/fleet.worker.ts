@@ -80,6 +80,7 @@ async function startPreview(config: PreviewConfig, reason?: LiveEndReason): Prom
       source: 'preview',
       robotCount: config.robotCount,
       maxActive: config.activeCount,
+      stressMode: false,
       reason,
     });
     preview.start();

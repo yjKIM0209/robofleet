@@ -21,13 +21,14 @@ export function StatusBar() {
     ['지연', `${n(s.staleMs)}ms`],
     ['수신', `${n(Math.round(s.bytesPerSec / 1024))}KB/s`],
     ['보유', n(s.total)],
-    ['운행', `${n(s.active)} / ${n(s.maxActive)}`],
+    // 부하 측정 모드는 운행 상한 · 규칙 검사를 끈 모델이라 상한 대신 "전부", 위반 대신 "검사 안 함" (설계서 9-2)
+    ['운행', s.stressMode ? `${n(s.active)} / 전부` : `${n(s.active)} / ${n(s.maxActive)}`],
     ['대기', n(s.idle)],
     ['주차', n(s.parked)],
     ['충전', n(s.charging)],
     ['장애', n(s.error)],
     ['통신 끊김', n(s.offline)],
-    ['규칙 위반', n(s.violations), s.violations > 0],
+    s.stressMode ? ['규칙 위반', '검사 안 함'] : ['규칙 위반', n(s.violations), s.violations > 0],
   ];
   return (
     <footer

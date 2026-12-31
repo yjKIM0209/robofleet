@@ -102,6 +102,7 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
 
   let source: FleetStats['source'] = 'preview';
   let maxActive = PREVIEW.activeCount;
+  let stressMode = false;
 
   // 프레임은 Worker 메시지로 오고(티커와 무관), 티커는 그리는 순간 FleetBuffer에서 보간해 읽습니다.
   const worker = startFleetWorker(
@@ -116,6 +117,7 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
       onSource(info) {
         source = info.source;
         maxActive = info.maxActive;
+        stressMode = info.stressMode;
       },
     },
   );
@@ -152,6 +154,7 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
         staleMs: Math.round(sample.staleMs / 10) * 10,
         bytesPerSec: Math.round(bytesPerSec / 1024) * 1024,
         maxActive,
+        stressMode,
       });
     }
   };

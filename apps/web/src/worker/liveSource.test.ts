@@ -37,8 +37,9 @@ class FakeSocket implements SocketLike {
   message(data: unknown) {
     this.onmessage?.({ data } as MessageEvent);
   }
-  hello(robotCount = 1000, maxActive = 100) {
-    const payload = { protocolVersion: 1, tickHz: 10, seq: 0, sim: { robotCount, maxActive } };
+  hello(robotCount = 1000, maxActive = 100, stressMode = false) {
+    const sim = { robotCount, maxActive, stressMode };
+    const payload = { protocolVersion: 1, tickHz: 10, seq: 0, sim };
     this.message(JSON.stringify({ type: 'HELLO', seq: 0, ts: 1, payload }));
   }
   frame(tick: number) {
@@ -85,19 +86,20 @@ function harness() {
 const URL = 'ws://localhost:18080/ws/fleet';
 
 describe('라이브 데이터 원천 (protocol/ws-v1.md · 설계서 7-3)', () => {
-  it('HELLO로 원천을 알리고, 바이너리 스냅샷을 디코딩해 배열을 복사 없이 넘긴다', () => {
+  it('HELLO로 원천(로봇 수 · 운행 상한 · 부하 측정 모드)을 알리고, 바이너리 스냅샷을 디코딩해 배열을 복사 없이 넘긴다', () => {
     const h = harness();
     new LiveSource(URL, h.deps).start();
     const s = h.socket();
     expect(s.binaryType).toBe('arraybuffer');
     s.open();
-    s.hello(1000, 80);
+    s.hello(2000, 80, true);
     s.frame(5);
     expect(h.posted[0].message).toEqual({
       type: 'source',
       source: 'live',
-      robotCount: 1000,
+      robotCount: 2000,
       maxActive: 80,
+      stressMode: true,
     });
     const frame = h.posted[1];
     if (frame.message.type !== 'frame') throw new Error('frame 아님');

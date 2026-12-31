@@ -43,7 +43,8 @@ export function FleetScale() {
   if (s.total === 0) return null;
   return (
     <span className="text-xs text-muted">
-      로봇 {n(s.total)}대 · 동시 운행 {n(s.maxActive)}대
+      로봇 {n(s.total)}대 ·{' '}
+      {s.stressMode ? '전부 이동 (부하 측정)' : `동시 운행 ${n(s.maxActive)}대`}
     </span>
   );
 }

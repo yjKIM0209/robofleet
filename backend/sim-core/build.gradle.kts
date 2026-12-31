@@ -35,3 +35,14 @@ tasks.register<JavaExec>("exportTelemetryGolden") {
     mainClass.set("com.robofleet.sim.protocol.TelemetryGoldenExport")
     args(rootProject.file("../protocol/golden").absolutePath)
 }
+
+// 운영 시나리오 측정(설계서 11-2): cd backend && ./gradlew :sim-core:opsBench
+// 상한별 처리량 · 효율 · 대기 · 규칙 위반을 docs/bench/ops-runs.csv · ops-summary.csv 로 씁니다 (결정적이라 PC마다 같은 값).
+// 시뮬레이터 규칙(Simulator)을 바꿨다면 실행해서 CSV를 같은 PR에 넣습니다.
+tasks.register<JavaExec>("opsBench") {
+    group = "robofleet"
+    description = "운영 시나리오(운행 상한별 처리량 · 규칙 위반)를 측정해 docs/bench/ops-*.csv 를 씁니다"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.robofleet.sim.bench.OpsBench")
+    args(rootProject.file("../docs/bench").absolutePath)
+}

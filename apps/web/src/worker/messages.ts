@@ -23,12 +23,15 @@ export type FromWorker =
   | { type: 'frame'; frame: TelemetryFrame; bytes: number }
   /** 시간이 건너뛰었음 — 받는 쪽은 보간 버퍼를 비웁니다 */
   | { type: 'reset' }
-  /** 데이터 원천이 정해짐 · 바뀜. 라이브면 서버 HELLO의 로봇 수 · 운행 상한, 미리보기로 바뀌었으면 그 이유 */
+  /**
+   * 데이터 원천이 정해짐 · 바뀜. 라이브면 서버 HELLO의 로봇 수 · 운행 상한 · 부하 측정 모드, 미리보기로 바뀌었으면 그 이유
+   */
   | {
       type: 'source';
       source: 'live' | 'preview';
       robotCount: number;
       maxActive: number;
+      stressMode: boolean;
       reason?: LiveEndReason;
     }
   | { type: 'error'; message: string };

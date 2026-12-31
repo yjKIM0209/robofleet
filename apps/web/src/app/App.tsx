@@ -1,4 +1,4 @@
-import { FleetScale, SourceBadge } from '@/features/status';
+import { FleetScale, SourceBadge, StressBanner } from '@/features/status';
 import { MonitorPage } from '@/pages/monitor/MonitorPage';
 
 export function App() {
@@ -11,6 +11,7 @@ export function App() {
         </div>
         <FleetScale />
       </header>
+      <StressBanner />
       <MonitorPage />
     </div>
   );
