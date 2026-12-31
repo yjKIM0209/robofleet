@@ -21,14 +21,16 @@ WebSocket ─▶ fleet.worker.ts ─(transfer, 복사 없음)─▶ FleetBuffer(
 연결 뒤 끊기면 다섯 번 다시 연결해 보고 Worker 안의 목 피드(`PreviewSource`)로 바꿉니다 (ADR 0017). 어느 원천이든 디코딩한 필드별 배열을 복사 없이 넘기고,
 메인 스레드는 받은 배열을 `FleetBuffer`에 넣고 그리기만 합니다. 지금 원천은 헤더 배지와 상태줄(`fleetStats.source`)에 나옵니다.
 정적 배포(Cloudflare Pages)는 `VITE_WS_URL`이 비어 있어 미리보기만 씁니다.
-서버가 부하 측정 모드면(HELLO `sim.stressMode`) 헤더 아래 "부하 측정 중" 띠를 보이고, 상태줄은 운행 상한 대신 "전부", 규칙 위반 대신 "검사 안 함"을 씁니다.
+서버가 부하 측정 모드면(HELLO `sim.stressMode`) 헤더 아래 "부하 측정 중" 띠를 보이고, 상태줄은 상한 "없음", 규칙 위반 대신 "검사 안 함"을 씁니다.
+알람 이벤트(`ALARM_RAISED` · `ALARM_UPDATED`)는 Worker가 해석하지 않고 `event` 메시지로 넘기고, 메인 스레드의 `fleetLink`가 알람 기능에 전달합니다
+(순번 확인 · 쿼리 캐시 반영은 [web-api.md](web-api.md) 3장). 상태줄의 "이동"은 움직이는 로봇 전부라 미션 로봇만 세는 상한을 잠깐 넘을 수 있어 분수로 쓰지 않습니다.
 
 | 파일 | 하는 일 |
 | :--- | :--- |
 | `worker/fleet.worker.ts` | Worker 진입점. `start` · `view` · `active` · `stop` 메시지를 받아 라이브 원천을 돌리고, 라이브가 끝나면 미리보기로 바꿈 |
-| `worker/liveSource.ts` | 라이브 원천: WebSocket → HELLO(로봇 수 · 운행 상한)를 `source`로 알림 → 스냅샷 디코딩 → `postMessage(frame, transferList)`. 숨긴 탭이면 서버에 `VIEW`(1Hz), 최신 1개만 보관. 재접속 1 · 2 · 4 · 8 · 16초 |
+| `worker/liveSource.ts` | 라이브 원천: WebSocket → HELLO(로봇 수 · 운행 상한 · 순번)를 `source`로 알림, 알람 이벤트는 그대로 `event`로 → 스냅샷 디코딩 → `postMessage(frame, transferList)`. 숨긴 탭이면 서버에 `VIEW`(1Hz), 최신 1개만 보관. 재접속 1 · 2 · 4 · 8 · 16초 |
 | `worker/fleetSource.ts` | 미리보기 원천: 목 피드 → 바이너리 → `decodeTelemetry` → `postMessage(frame, transferList)`. 숨긴 탭이면 1Hz로 진행하며 최신 1개만 보관, 다시 보이면 `reset` + 지금 시각 프레임 |
-| `worker/messages.ts` | 메인 ↔ Worker 메시지 타입(`frame` · `reset` · `source` · `error`)과 `transferList` |
+| `worker/messages.ts` | 메인 ↔ Worker 메시지 타입(`frame` · `reset` · `source`(라이브면 HELLO 순번 포함) · `event`(알람) · `error`)과 `transferList` |
 | `render/fleetWorker.ts` | 메인 쪽: Worker를 띄우고 프레임 · reset · 원천을 `FleetCanvas`에 전달. `visibilitychange`와 사용자 조작(1분에 한 번 `ACTIVE`)을 Worker에 알림 |
 
 | 파일 | 하는 일 |
@@ -38,9 +40,12 @@ WebSocket ─▶ fleet.worker.ts ─(transfer, 복사 없음)─▶ FleetBuffer(
 | `render/palette.ts` | 맵 · 로봇 상태 · 알람 심각도 색의 **유일한 기준** (화면설계서 4장). 범례 · KPI 같은 DOM도 `cssColor()`로 같은 값을 씀 |
 | `render/viewport.ts` · `render/camera.ts` | 카메라: 맞춤 · 커서 기준 휠 줌(최대 1m당 80px, 최소 맞춤의 절반) · 드래그 이동(맵이 화면에 80px 이상 남게). 줌 · 이동 전에는 창 크기가 바뀌면 다시 맞춤 |
 | `render/fleetStats.ts` | 4Hz 요약 스토어: 상태별 대수 · 주차 · 규칙 위반(짐 실은 로봇이 선반 칸) · FPS · 지연 · 수신량. 상태줄(M01-7) · KPI 바(M01-2)가 구독 |
-| `render/mapController.ts` | 맵 도구 버튼(+ · − · 맞춤)이 카메라를 움직이는 창구 |
+| `render/mapController.ts` | 맵 도구 버튼(+ · − · 맞춤)과 알람의 "위치 보기"(`focusRobot(로봇 번호)` — 그 로봇이 화면 가운데, 1m당 32px 이상)가 카메라를 움직이는 창구 |
+| `render/fleetLink.ts` | Worker → React 기능: 데이터 원천(`pending` · `live` · `preview`)과 서버 이벤트(HELLO 순번 · 알람 발생/변경). 텔레메트리는 지나가지 않음 |
+| `render/alarmOverlay.ts` · `render/alarmLayer.ts` | React(알람 기능) → 렌더: 고리를 그릴 로봇 · 심각도 · 깜박임, 데드락 화살표. 티커가 매 프레임 읽어 로봇 위치에 그림. 확인 전 CRITICAL은 1초 주기 깜박임, 움직임 줄이기 설정이면 굵은 고리 |
 
-- **React가 렌더 쪽 값을 읽는 창구는 두 개뿐입니다**: `fleetStats`(`useSyncExternalStore`, 250ms마다 값이 바뀔 때만 알림)와 `mapController`(명령).
+- **React와 렌더 쪽이 만나는 창구는 넷뿐입니다**: `fleetStats`(4Hz 요약, `useSyncExternalStore`) · `fleetLink`(원천 · 서버 이벤트) ·
+  `mapController`(카메라 명령) · `alarmOverlay`(맵에 그릴 알람 표시 값).
   컴포넌트가 `FleetBuffer`나 스프라이트를 직접 만지지 않습니다.
 
 ## 2. 절대 규칙

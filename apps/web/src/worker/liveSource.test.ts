@@ -37,10 +37,10 @@ class FakeSocket implements SocketLike {
   message(data: unknown) {
     this.onmessage?.({ data } as MessageEvent);
   }
-  hello(robotCount = 1000, maxActive = 100, stressMode = false) {
+  hello(robotCount = 1000, maxActive = 100, stressMode = false, seq = 0) {
     const sim = { robotCount, maxActive, stressMode };
-    const payload = { protocolVersion: 1, tickHz: 10, seq: 0, sim };
-    this.message(JSON.stringify({ type: 'HELLO', seq: 0, ts: 1, payload }));
+    const payload = { protocolVersion: 1, tickHz: 10, seq, sim };
+    this.message(JSON.stringify({ type: 'HELLO', seq, ts: 1, payload }));
   }
   frame(tick: number) {
     const robots = [{ robotIndex: 0, x: 1, y: 2, headingRad: 0, battery: 80, status: 1, flags: 1 }];
@@ -92,7 +92,7 @@ describe('라이브 데이터 원천 (protocol/ws-v1.md · 설계서 7-3)', () =
     const s = h.socket();
     expect(s.binaryType).toBe('arraybuffer');
     s.open();
-    s.hello(2000, 80, true);
+    s.hello(2000, 80, true, 41);
     s.frame(5);
     expect(h.posted[0].message).toEqual({
       type: 'source',
@@ -100,6 +100,7 @@ describe('라이브 데이터 원천 (protocol/ws-v1.md · 설계서 7-3)', () =
       robotCount: 2000,
       maxActive: 80,
       stressMode: true,
+      seq: 41,
     });
     const frame = h.posted[1];
     if (frame.message.type !== 'frame') throw new Error('frame 아님');
@@ -217,5 +218,23 @@ describe('라이브 데이터 원천 (protocol/ws-v1.md · 설계서 7-3)', () =
     s.message(bad);
     s.message(bad);
     expect(h.types()).toEqual(['source', 'error']);
+  });
+
+  it('알람 이벤트는 해석하지 않고 순번과 함께 그대로 넘기고(숨긴 탭에서도), 모르는 이벤트 · 깨진 JSON은 버린다', () => {
+    const h = harness();
+    const live = new LiveSource(URL, h.deps);
+    live.start();
+    const s = h.socket();
+    s.open();
+    s.hello(1000, 100, false, 7);
+    live.setVisible(false);
+    const alarm = { id: 3, type: 'DEADLOCK', status: 'ACTIVE' };
+    s.message(JSON.stringify({ type: 'ALARM_RAISED', seq: 8, ts: 2, payload: alarm }));
+    s.message(JSON.stringify({ type: 'COMMAND_UPDATED', seq: 9, ts: 3, payload: {} }));
+    s.message(JSON.stringify({ type: 'ALARM_UPDATED', seq: 'x', ts: 3, payload: alarm }));
+    s.message('{not json');
+    expect(h.posted.filter((p) => p.message.type === 'event').map((p) => p.message)).toEqual([
+      { type: 'event', event: { type: 'ALARM_RAISED', seq: 8, ts: 2, payload: alarm } },
+    ]);
   });
 });

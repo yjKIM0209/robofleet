@@ -1,5 +1,14 @@
 import type { Application, Container } from 'pixi.js';
-import { clampView, fitView, panBy, scaleLimits, zoomAt, type Size, type View } from './viewport';
+import {
+  clampView,
+  fitView,
+  focusView,
+  panBy,
+  scaleLimits,
+  zoomAt,
+  type Size,
+  type View,
+} from './viewport';
 
 /** 맵 둘레 여백(m) */
 export const FIT_MARGIN_M = 1;
@@ -50,6 +59,14 @@ export class MapCamera {
   fit(): void {
     this.autoFit = true;
     this.set(fitView(this.screen(), this.mapSize, FIT_MARGIN_M));
+  }
+
+  /** 월드 점 (m)을 화면 가운데로 (위치 보기). 지금보다 작게 보고 있었으면 확대합니다 */
+  focusOn(x: number, y: number): void {
+    const s = this.screen();
+    this.autoFit = false;
+    const limits = scaleLimits(s, this.mapSize, FIT_MARGIN_M);
+    this.set(clampView(focusView(this.view, s, x, y, limits), s, this.mapSize));
   }
 
   /** 화면 가운데를 기준으로 확대(factor > 1) · 축소 */

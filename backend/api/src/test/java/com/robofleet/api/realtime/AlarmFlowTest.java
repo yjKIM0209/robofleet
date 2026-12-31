@@ -105,6 +105,19 @@ class AlarmFlowTest {
         return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    /** 브라우저처럼 Origin을 붙인 요청 (headers: 이름, 값, 이름, 값 …) */
+    private HttpResponse<String> sendFrom(
+            String origin, String method, String path, String... headers) throws Exception {
+        HttpRequest.Builder request =
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                        .method(method, HttpRequest.BodyPublishers.noBody())
+                        .header("Origin", origin);
+        for (int i = 0; i + 1 < headers.length; i += 2) {
+            request.header(headers[i], headers[i + 1]);
+        }
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private static AlarmEvent event(AlarmEvent.Kind kind, SimAlarm alarm) {
         return new AlarmEvent(kind, alarm, 1);
     }
@@ -223,5 +236,29 @@ class AlarmFlowTest {
                         event(AlarmEvent.Kind.CLEARED, veryLow),
                         event(AlarmEvent.Kind.CLEARED, collision)));
         nextEvent(recorder, "ALARM_UPDATED", AlarmType.COLLISION_RISK);
+    }
+
+    @Test
+    void 허용한_웹_주소에서만_REST를_부를_수_있다() throws Exception {
+        String web = "http://localhost:15173";
+        HttpResponse<String> list = sendFrom(web, "GET", "/api/v1/alarms?size=1");
+        assertThat(list.statusCode()).isEqualTo(200);
+        assertThat(list.headers().firstValue("Access-Control-Allow-Origin").orElse(""))
+                .isEqualTo(web);
+
+        // 확인(POST) 전 브라우저가 먼저 보내는 사전 요청
+        HttpResponse<String> preflight =
+                sendFrom(
+                        web,
+                        "OPTIONS",
+                        "/api/v1/alarms/1/ack",
+                        "Access-Control-Request-Method",
+                        "POST");
+        assertThat(preflight.statusCode()).isEqualTo(200);
+        assertThat(preflight.headers().firstValue("Access-Control-Allow-Methods").orElse(""))
+                .contains("POST");
+
+        assertThat(sendFrom("https://example.com", "GET", "/api/v1/alarms?size=1").statusCode())
+                .isEqualTo(403);
     }
 }

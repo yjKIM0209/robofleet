@@ -6,8 +6,11 @@ import com.robofleet.sim.map.WarehouseMap;
 import com.robofleet.sim.map.WarehouseMapGenerator;
 import com.robofleet.sim.protocol.RobotTelemetry;
 import com.robofleet.sim.protocol.TelemetryEncoder;
+import com.robofleet.sim.protocol.TelemetryFormat;
 import java.nio.ByteBuffer;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class SimulatorTest {
@@ -91,5 +94,30 @@ class SimulatorTest {
         }
         assertThat(sim.violationTotal()).isEqualTo(0L);
         assertThat(sim.completedMissions()).isGreaterThan(0L);
+    }
+
+    @Test
+    void 켜져_있는_알람의_관련_로봇만_flags_bit1이_켜진다() {
+        // 시드 2 · 상한 150은 3분 안에 데드락이 생겼다가 우회로 풀립니다 (실측)
+        Simulator sim = new Simulator(MAP, new SimConfig(1000, 150), 2);
+        int alarmedTicks = 0;
+        for (int k = 0; k < 3_000; k++) {
+            sim.tick();
+            Set<Integer> expected = new HashSet<>();
+            for (SimAlarm alarm : sim.activeAlarms()) {
+                expected.addAll(alarm.related());
+            }
+            Set<Integer> flagged = new HashSet<>();
+            for (RobotTelemetry t : sim.telemetry()) {
+                if ((t.flags() & TelemetryFormat.FLAG_ALARM) != 0) {
+                    flagged.add(t.robotIndex());
+                }
+            }
+            assertThat(flagged).isEqualTo(expected);
+            if (!expected.isEmpty()) {
+                alarmedTicks++;
+            }
+        }
+        assertThat(alarmedTicks).isGreaterThan(0);
     }
 }

@@ -21,8 +21,9 @@ export function StatusBar() {
     ['지연', `${n(s.staleMs)}ms`],
     ['수신', `${n(Math.round(s.bytesPerSec / 1024))}KB/s`],
     ['보유', n(s.total)],
-    // 부하 측정 모드는 운행 상한 · 규칙 검사를 끈 모델이라 상한 대신 "전부", 위반 대신 "검사 안 함" (설계서 9-2)
-    ['운행', s.stressMode ? `${n(s.active)} / 전부` : `${n(s.active)} / ${n(s.maxActive)}`],
+    // "이동"은 움직이는 로봇 전부(충전 · 정리 이동 포함)라 미션 로봇만 세는 운행 상한을 잠깐 넘을 수 있습니다 — 분수(101 / 100)로 쓰지 않습니다.
+    // 부하 측정 모드는 운행 상한 · 규칙 검사를 끈 모델이라 상한 "없음", 위반 대신 "검사 안 함" (설계서 9-2)
+    ['이동', `${n(s.active)} · 상한 ${s.stressMode ? '없음' : n(s.maxActive)}`],
     ['대기', n(s.idle)],
     ['주차', n(s.parked)],
     ['충전', n(s.charging)],

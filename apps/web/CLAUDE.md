@@ -12,6 +12,7 @@
 ## 꼭 지킬 것
 
 - **텔레메트리는 React 상태에 넣지 않는다.** `FleetBuffer`(typed array)를 PixiJS 티커가 직접 읽고, React는 4Hz 요약만 구독한다.
+  React ↔ 렌더 창구는 `fleetStats` · `fleetLink`(원천 · 서버 이벤트) · `mapController` · `alarmOverlay` 넷뿐이다.
 - 렌더 코드는 `src/render/`, 소켓 수신 · 디코딩은 `src/worker/`, 디코더는 `src/protocol/`(골든 샘플 테스트).
 - 색: 화면 공통 색은 `src/theme/tokens.css`(Tailwind `bg-surface` · `text-ink` 등), 맵 · 로봇 상태 · 알람 색은 `src/render/palette.ts`. 컴포넌트에 색 값을 쓰지 않는다.
 - 상태 위치: UI = Zustand, 서버 데이터 = TanStack Query, 실시간 이벤트 = `setQueryData`로 쿼리 캐시에 병합.

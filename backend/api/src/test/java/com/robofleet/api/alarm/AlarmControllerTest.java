@@ -22,4 +22,13 @@ class AlarmControllerTest {
         }
         assertThat(rejected).isTrue();
     }
+
+    @Test
+    void 열린_알람만_찾을_때만_기간_기본값을_두지_않는다() {
+        assertThat(AlarmService.openOnly(List.of(AlarmStatus.ACTIVE, AlarmStatus.ACKED))).isTrue();
+        assertThat(AlarmService.openOnly(List.of(AlarmStatus.ACTIVE))).isTrue();
+        assertThat(AlarmService.openOnly(List.of(AlarmStatus.ACKED, AlarmStatus.CLEARED)))
+                .isFalse();
+        assertThat(AlarmService.openOnly(List.of())).isFalse();
+    }
 }

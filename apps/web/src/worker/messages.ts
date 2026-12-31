@@ -1,3 +1,4 @@
+import type { Schemas } from '@/api/schema';
 import type { TelemetryFrame } from '@/protocol/telemetry';
 
 /**
@@ -32,9 +33,36 @@ export type FromWorker =
       robotCount: number;
       maxActive: number;
       stressMode: boolean;
+      /** 라이브: HELLO의 현재 이벤트 순번. 다음 이벤트는 seq + 1이어야 합니다 (protocol/ws-v1.md) */
+      seq?: number;
       reason?: LiveEndReason;
     }
+  /** 서버 이벤트 (알람 발생 · 변경). 메인 스레드가 쿼리 캐시에 합칩니다 (설계서 8-4) */
+  | { type: 'event'; event: LiveEvent }
   | { type: 'error'; message: string };
+
+/** Worker가 메인 스레드로 넘기는 서버 이벤트. 명령 · 미션 이벤트는 해당 화면을 만들 때 더합니다 */
+export type LiveEvent = Schemas['AlarmRaisedEvent'] | Schemas['AlarmUpdatedEvent'];
+
+const LIVE_EVENT_TYPES: ReadonlySet<string> = new Set<LiveEvent['type']>([
+  'ALARM_RAISED',
+  'ALARM_UPDATED',
+]);
+
+/** JSON 메시지가 넘길 서버 이벤트인지 (봉투 모양만 봅니다: type · seq · payload) */
+export function isLiveEvent(message: {
+  type?: unknown;
+  seq?: unknown;
+  payload?: unknown;
+}): message is LiveEvent {
+  return (
+    typeof message.type === 'string' &&
+    LIVE_EVENT_TYPES.has(message.type) &&
+    typeof message.seq === 'number' &&
+    typeof message.payload === 'object' &&
+    message.payload !== null
+  );
+}
 
 /** 프레임의 배열 버퍼 목록 (넘기고 나면 Worker 쪽 배열은 비게 됩니다) */
 export function transferList(frame: TelemetryFrame): ArrayBuffer[] {

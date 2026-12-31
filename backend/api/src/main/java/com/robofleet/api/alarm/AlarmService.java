@@ -214,10 +214,21 @@ public class AlarmService implements SimEventListener, SmartLifecycle {
         return tx.execute(status -> toDto(repository.findById(id).orElseThrow(() -> notFound(id))));
     }
 
-    /** 알람 목록. 기간이 없으면 최근 24시간, 정렬이 없으면 심각도 → 최신순. */
+    /** 상태 필터가 열린 상태(ACTIVE · ACKED)만으로 되어 있는지 */
+    static boolean openOnly(List<AlarmStatus> statuses) {
+        return !statuses.isEmpty() && !statuses.contains(AlarmStatus.CLEARED);
+    }
+
+    /**
+     * 알람 목록. 기간이 없으면 최근 24시간, 정렬이 없으면 심각도 → 최신순. 단, 열린 알람만(ACTIVE · ACKED) 찾을 때는 기간이 없으면 시작 시각을 두지
+     * 않습니다 — 알람 콘솔이 하루 넘게 켜져 있는 알람을 놓치지 않게 (열린 알람은 많아야 수십 건).
+     */
     public AlarmPage list(AlarmQuery query) {
         Instant to = query.to() != null ? query.to() : clock.instant();
-        Instant from = query.from() != null ? query.from() : to.minus(DEFAULT_RANGE);
+        Instant from =
+                query.from() != null
+                        ? query.from()
+                        : openOnly(query.statuses()) ? Instant.EPOCH : to.minus(DEFAULT_RANGE);
         long robotId = query.robotCode() == null ? 0 : fleet.robotId(query.robotCode());
         if (robotId < 0) {
             return new AlarmPage(List.of(), query.page(), query.size(), 0, 0);

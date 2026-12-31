@@ -52,3 +52,9 @@ $env:ROBOFLEET_SIM_STRESSMODE="true"; .\gradlew.bat :api:bootTestRun
 ```
 
 로봇 수를 바꾸려면 `robofleet.sim.robot-count`(환경 변수 `ROBOFLEET_SIM_ROBOTCOUNT`)를 함께 줍니다. 부하 측정 모드는 최대 5,000대입니다.
+
+### 빠른 확인 기록 (정식 측정 전)
+
+| 조건 | 결과 | 비고 |
+| :--- | :--- | :--- |
+| 개발 PC(Windows 11) · 라이브 운영 모드 · 로봇 1,000대 · 상한 100 · 기본 화면(맞춤 배율) | 상태줄 FPS 60 | 브라우저 프레임 상한(모니터 주사율)에 닿은 값이라 여유 폭은 알 수 없음. 정식 측정(CPU 스로틀링)에서 봅니다 |

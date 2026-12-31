@@ -1,5 +1,5 @@
 import type { TelemetryFrame } from '@/protocol/telemetry';
-import type { FromWorker, ToWorker } from '@/worker/messages';
+import type { FromWorker, LiveEvent, ToWorker } from '@/worker/messages';
 
 export type FleetSourceInfo = Extract<FromWorker, { type: 'source' }>;
 
@@ -9,6 +9,8 @@ export type FleetWorkerHandlers = {
   onReset(): void;
   /** 데이터 원천이 정해짐 · 바뀜 (라이브 · 미리보기) */
   onSource(info: FleetSourceInfo): void;
+  /** 서버 이벤트 (알람 발생 · 변경) */
+  onEvent(event: LiveEvent): void;
 };
 
 export type FleetWorker = {
@@ -49,6 +51,9 @@ export function startFleetWorker(
         break;
       case 'source':
         handlers.onSource(message);
+        break;
+      case 'event':
+        handlers.onEvent(message.event);
         break;
       case 'error':
         console.error('[fleet.worker]', message.message);
