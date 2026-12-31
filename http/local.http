@@ -8,3 +8,15 @@ GET {{base}}/actuator/mappings
 
 ### OpenAPI 명세
 GET {{base}}/v3/api-docs
+
+### 열린 알람 (알람 콘솔과 같은 조회)
+GET {{base}}/api/v1/alarms?status=ACTIVE&status=ACKED
+
+### 장애 시나리오 — 데드락: 통과 전용 열에 2대를 마주 세움 → 3초 뒤 CRITICAL, 3초 더 보인 뒤 우회로 해소
+POST {{base}}/api/v1/sim/scenarios/deadlock
+
+### 장애 시나리오 — 배터리 급감: 운행 로봇 3대 → MINOR, 한 대는 MAJOR. 충전을 시작하면 해소
+POST {{base}}/api/v1/sim/scenarios/battery-drain
+
+### 장애 시나리오 — 로봇 장애: 운행 로봇 1대가 멈춤 → CRITICAL (RESET 명령이 생기기 전까지는 서버를 다시 켜야 풀림)
+POST {{base}}/api/v1/sim/scenarios/robot-fault
