@@ -35,6 +35,7 @@
 | 로컬 DB | `pnpm db:up` / `pnpm db:down` (포트는 `.env`의 `PG_PORT`) |
 | 백엔드 실행 | `cd backend && ./gradlew :api:bootRun` (Windows: `gradlew.bat`, 먼저 `pnpm db:up`) |
 | 백엔드 실행 (DB 컨테이너 자동) | `cd backend && ./gradlew :api:bootTestRun` (Docker 필요) |
+| 라이브 화면 보기 | 백엔드 실행 후 `pnpm dev` → 헤더 배지 "라이브" (`.env`의 `VITE_WS_URL`, 서버가 없으면 미리보기) |
 | 백엔드 검사 | `cd backend && ./gradlew spotlessCheck build` |
 | 백엔드 포맷 | `cd backend && ./gradlew spotlessApply` |
 | 맵 JSON 다시 만들기 | `cd backend && ./gradlew :sim-core:exportMap` (`protocol/maps/warehouse-v1.json`) |

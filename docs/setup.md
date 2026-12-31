@@ -166,6 +166,8 @@ cd backend
 - 백엔드는 시작할 때 PostgreSQL에 연결하고 Flyway 마이그레이션을 적용합니다. `pnpm db:up`을 먼저 해 두세요.
   DB를 따로 띄우기 싫으면 `./gradlew :api:bootTestRun` — Testcontainers가 PostgreSQL 컨테이너를 함께 띄웁니다.
 - 백엔드 테스트(`./gradlew build`)도 Testcontainers로 PostgreSQL을 띄우므로 **Docker Desktop이 켜져 있어야** 합니다.
+- 백엔드를 켠 채로 http://localhost:5173 을 열면 헤더 배지가 **라이브**로 바뀝니다 (서버 시뮬레이터를 실시간으로 받음). 백엔드가 꺼져 있으면 **미리보기 데이터**로 열립니다.
+  `.env`의 `VITE_WS_URL`이 비어 있으면 항상 미리보기입니다.
 
 검사 명령: 프론트 `pnpm verify`, 백엔드 `cd backend && ./gradlew spotlessCheck build`.
 처음 Gradle을 실행하면 Gradle 9.8.2와 의존성을 내려받느라 몇 분 걸립니다.
@@ -338,3 +340,4 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 | 2026-12-30 | 마일스톤 명령의 PowerShell 따옴표 안내, 마감 시각 설명 정정(GitHub는 날짜만 저장) |
 | 2026-12-30 | Cloudflare Pages 연결(0-6) — 실제 설정값 기록: 저장소 루트에서 `pnpm build` → `apps/web/dist`, `PNPM_VERSION`, Node는 `.nvmrc`. 빌드 조건은 두지 않음 |
 | 2026-12-30 | `scripts/ship.ps1` · `ship.sh` 추가 — 검사 → PR → CI 대기 → 병합을 한 줄로 (7장, 작업 흐름 가이드 5장) |
+| 2026-12-30 | 첫 실행에 라이브 화면 확인 추가 — 백엔드를 켜고 웹을 열면 배지가 "라이브", 꺼져 있으면 "미리보기 데이터" |

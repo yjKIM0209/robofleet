@@ -38,3 +38,26 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+# RoboFleet 설정. 환경 변수로 덮어쓸 수 있습니다 (예: ROBOFLEET_PUBLIC_DEMO=true, ROBOFLEET_WS_ALLOWEDORIGINS=https://robofleet.pages.dev)
+robofleet:
+  # 공개 데모 서버만 true (설계서 9-5 · 13-3)
+  public-demo: false
+  sim:
+    seed: 1
+    robot-count: 1000
+    max-active: 100
+    # 접속자가 0명이면 틱을 멈춤 (설계서 9-2)
+    pause-when-idle: true
+  ws:
+    # 동시 접속 상한(넘으면 4001) · 무조작 종료(4002) — 설계서 13-3
+    max-sessions: 20
+    idle-timeout: 30m
+    ping-interval: 15s
+    # 한 메시지 전송이 이보다 오래 걸리면 느린 세션으로 보고 끊음 · 세션별 대기열 길이(넘으면 오래된 것부터 버림)
+    send-time-limit: 1s
+    queue-limit: 32
+    # 브라우저 접속을 허용할 웹 주소 (로컬 개발: 아무 포트의 localhost)
+    allowed-origins:
+      - "http://localhost:[*]"
+      - "http://127.0.0.1:[*]"
