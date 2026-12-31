@@ -15,7 +15,8 @@ export default defineConfig({
       { find: '@protocol', replacement: fileURLToPath(new URL('../../protocol', import.meta.url)) },
     ],
   },
-  server: { port: 5173, strictPort: true },
+  // 5173(Vite 기본)은 다른 Vite 프로젝트와 자주 겹쳐 15173을 씁니다 (백엔드 18080과 같은 규칙)
+  server: { port: 15173, strictPort: true },
   worker: { format: 'es' },
   test: {
     environment: 'node',

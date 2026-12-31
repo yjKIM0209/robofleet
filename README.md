@@ -30,7 +30,7 @@ robofleet/
 cp .env.example .env          # 윈도우: copy .env.example .env
 pnpm install
 pnpm db:up                    # PostgreSQL 17 (Docker)
-pnpm dev                      # http://localhost:5173
+pnpm dev                      # http://localhost:15173
 cd backend && ./gradlew :api:bootRun   # http://localhost:18080/actuator/health
 ```
 

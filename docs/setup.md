@@ -156,7 +156,7 @@ cp .env.example .env        # 윈도우: copy .env.example .env
                             # 5432를 다른 PostgreSQL이 쓰면 .env 의 PG_PORT=5433
 pnpm install
 pnpm db:up                  # PostgreSQL 17 (Docker)
-pnpm dev                    # 프론트 http://localhost:5173
+pnpm dev                    # 프론트 http://localhost:15173
 
 cd backend
 ./gradlew :api:bootRun      # 윈도우 PowerShell: .\gradlew.bat :api:bootRun  (먼저 pnpm db:up)
@@ -166,7 +166,7 @@ cd backend
 - 백엔드는 시작할 때 PostgreSQL에 연결하고 Flyway 마이그레이션을 적용합니다. `pnpm db:up`을 먼저 해 두세요.
   DB를 따로 띄우기 싫으면 `./gradlew :api:bootTestRun` — Testcontainers가 PostgreSQL 컨테이너를 함께 띄웁니다.
 - 백엔드 테스트(`./gradlew build`)도 Testcontainers로 PostgreSQL을 띄우므로 **Docker Desktop이 켜져 있어야** 합니다.
-- 백엔드를 켠 채로 http://localhost:5173 을 열면 헤더 배지가 **라이브**로 바뀝니다 (서버 시뮬레이터를 실시간으로 받음). 백엔드가 꺼져 있으면 **미리보기 데이터**로 열립니다.
+- 백엔드를 켠 채로 http://localhost:15173 을 열면 헤더 배지가 **라이브**로 바뀝니다 (서버 시뮬레이터를 실시간으로 받음). 백엔드가 꺼져 있으면 **미리보기 데이터**로 열립니다.
   `.env`의 `VITE_WS_URL`이 비어 있으면 항상 미리보기입니다.
 
 검사 명령: 프론트 `pnpm verify`, 백엔드 `cd backend && ./gradlew spotlessCheck build`.
@@ -299,6 +299,7 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 | 증상 | 해결 |
 | :--- | :--- |
 | `pnpm db:up`이 포트 충돌로 실패 | `.env`의 `PG_PORT=5433` |
+| `pnpm dev`가 `Port 15173 is already in use`로 실패 | 이미 켜 둔 `pnpm dev`가 있는지 확인. 다른 프로그램이면 그때만 `pnpm dev --port <다른 포트>` |
 | 백엔드가 `Port 18080 was already in use`로 실패 | 이미 켜 둔 RoboFleet 서버가 있는지 확인. 다른 프로그램이면 `.env`의 `API_PORT`와 `VITE_API_BASE` · `VITE_WS_URL`의 포트를 같은 값으로 바꾸고 `pnpm dev`도 다시 시작 |
 | `./gradlew: Permission denied` (맥 · CI) | `git update-index --chmod=+x backend/gradlew` 후 커밋 |
 | 줄바꿈(CRLF) 경고 · 전체 파일이 바뀐 것처럼 보임 | `.gitattributes`가 LF로 맞춤. 이미 섞였다면 `git add --renormalize .` |
@@ -343,3 +344,4 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 | 2026-12-30 | `scripts/ship.ps1` · `ship.sh` 추가 — 검사 → PR → CI 대기 → 병합을 한 줄로 (7장, 작업 흐름 가이드 5장) |
 | 2026-12-30 | 첫 실행에 라이브 화면 확인 추가 — 백엔드를 켜고 웹을 열면 배지가 "라이브", 꺼져 있으면 "미리보기 데이터" |
 | 2026-12-31 | 백엔드 기본 포트를 8080 → 18080으로 변경 (다른 Spring · Tomcat 서버와 충돌 방지). 기존 `.env`는 세 줄(`API_PORT` · `VITE_API_BASE` · `VITE_WS_URL`)을 고쳐야 함 |
+| 2026-12-31 | 프론트 개발 서버 포트를 5173 → 15173으로 변경 (다른 Vite 프로젝트와 충돌 방지) |
