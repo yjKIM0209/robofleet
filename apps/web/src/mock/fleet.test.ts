@@ -112,4 +112,29 @@ describe('목 로봇 무리 (createMockFleet)', () => {
     expect(() => createMockFleet(map, { robotCount: 1_001 })).toThrow(RangeError);
     expect(createMockFleet(map, { robotCount: 100, activeCount: 20 }).robots).toHaveLength(100);
   });
+
+  it('원격 명령 흉내: 일시정지한 로봇은 멈추고 재개하면 다시 움직이며, 리셋하면 장애가 풀린다', () => {
+    const fleet = createMockFleet(map);
+    const before = fleet.telemetry()[0];
+    const start = { x: before.x, y: before.y };
+    expect(fleet.executeCommand(0, 'PAUSE')).toBeNull();
+    for (let i = 0; i < 20; i++) fleet.step();
+    const paused = fleet.telemetry()[0];
+    expect(paused.status).toBe(RobotStatusCode.PAUSED);
+    expect([paused.x, paused.y]).toEqual([start.x, start.y]);
+    expect(fleet.commandRejectReason(0, 'PAUSE')).toBe('이미 일시정지 상태입니다');
+    expect(fleet.executeCommand(0, 'RESUME')).toBeNull();
+    expect(fleet.telemetry()[0].status).not.toBe(RobotStatusCode.PAUSED);
+
+    const broken = fleet.telemetry().findIndex((r) => r.status === RobotStatusCode.ERROR);
+    expect(fleet.faultOf(broken)).not.toBeNull();
+    expect(fleet.commandRejectReason(broken, 'PAUSE')).toBe('장애 상태입니다. 리셋을 먼저 하세요');
+    expect(fleet.executeCommand(broken, 'RESET')).toBeNull();
+    expect(fleet.telemetry()[broken].status).toBe(RobotStatusCode.IDLE);
+    expect(fleet.faultOf(broken)).toBeNull();
+    expect(fleet.commandRejectReason(broken, 'RESET')).toBe('장애 상태가 아닙니다');
+
+    const offline = fleet.telemetry().findIndex((r) => r.status === RobotStatusCode.OFFLINE);
+    expect(fleet.commandRejectReason(offline, 'PAUSE')).toBe('통신이 끊긴 로봇입니다');
+  });
 });

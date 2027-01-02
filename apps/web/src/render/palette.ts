@@ -80,6 +80,14 @@ export const STATUS_LABELS: readonly string[] = [
 
 export const SEVERITY_COLORS = { CRITICAL: 0xef4444, MAJOR: 0xf97316, MINOR: 0xeab308 } as const;
 
+/** 부품 · 배터리 · 명령 결과 표시 (로봇 상세, 화면설계서 M02): 정상 · 주의(20% 미만) · 위험(10% 미만 · 장애 · 실패) · 알 수 없음(통신 끊김) */
+export const TONE_COLORS = {
+  ok: 0x22c55e,
+  warn: 0xf97316,
+  danger: 0xef4444,
+  unknown: 0x64748b,
+} as const;
+
 /** 모르는 상태 코드는 통신 끊김 색으로 (조용히 다른 색을 쓰지 않음) */
 export function statusColor(code: number): number {
   return STATUS_COLORS[code] ?? STATUS_COLORS[RobotStatusCode.OFFLINE];

@@ -3,6 +3,7 @@ import {
   alarmOverlayFor,
   applyAlarm,
   bannerAlarm,
+  clearRobotFaults,
   countBySeverity,
   describeAlarm,
   relativeTime,
@@ -55,6 +56,16 @@ describe('알람 콘솔 정렬 · 반영 (화면설계서 M03-1 · 설계서 8-4
     expect(list.map((a) => a.id)).toEqual([2]);
     // 목록에 없던 알람의 해소는 아무것도 바꾸지 않음
     expect(applyAlarm(list, alarm(9, { status: 'CLEARED' })).map((a) => a.id)).toEqual([2]);
+  });
+
+  it('미리보기 리셋: 그 로봇의 장애 알람만 빼고, 없으면 같은 배열', () => {
+    const list = [
+      alarm(1, { type: 'ROBOT_FAULT', robotCode: 'AMR-0113' }),
+      alarm(2, { type: 'LOW_BATTERY', robotCode: 'AMR-0113' }),
+      alarm(3, { type: 'ROBOT_FAULT', robotCode: 'AMR-0114' }),
+    ];
+    expect(clearRobotFaults(list, 'AMR-0113').map((a) => a.id)).toEqual([2, 3]);
+    expect(clearRobotFaults(list, 'AMR-0999')).toBe(list);
   });
 
   it('심각도별 개수와 배너(확인 전 CRITICAL 중 가장 최근 것)', () => {

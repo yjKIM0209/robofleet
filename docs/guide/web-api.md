@@ -22,10 +22,11 @@
 | 오류 변환 | `!res.ok`이면 응답의 RFC 9457 Problem Details(`type` · `title` · `status` · `detail` · `errors`)를 읽어 `ApiError`로 throw |
 | 401 | 로그인 모달을 열고, 로그인하면 **하려던 요청을 다시 실행** (설계서 9-5, 화면설계서 A01-3) |
 | 429 | "잠시 후 다시 시도" 안내 (공개 데모 관리 동작 분당 5회 제한 등) |
-| 명령 API | `Idempotency-Key`(UUID)를 자동으로 붙임. 재시도할 때 같은 키를 다시 씀 |
+| 명령 API | `Idempotency-Key`(UUID)를 요청별 `headers`로 붙임(`features/robots/api.ts`). 누를 때마다 새 키, "다시 시도"(응답을 못 받음)는 같은 키 |
 
 **지금 상태**: `src/api/client.ts`는 기본 주소 · 10초 제한(호출부 `signal`과 함께) · 배열 쿼리 반복(`status=ACTIVE&status=ACKED`) ·
-Problem Details → `ApiError`까지 합니다. 인증 헤더 · 401 재시도 · 429 안내 · `Idempotency-Key`는 로그인 · 명령 기능에서 붙입니다.
+JSON 본문(`body`) · 요청별 헤더(`headers`) · Problem Details → `ApiError`까지 합니다. 인증 헤더 · 401 재시도 · 429 안내는 로그인 기능에서 붙입니다.
+UUID는 `src/lib/uuid.ts`(`crypto.getRandomValues`)로 만듭니다 — `crypto.randomUUID`는 https · localhost에서만 있어 사내망 다른 PC의 `http://IP` 접속에서 깨집니다.
 서버는 `/api/**`에 CORS를 열어 두었고, 허용 웹 주소는 WebSocket과 같은 `robofleet.ws.allowed-origins`입니다 (로컬 `http://localhost:[*]`).
 
 ```ts
@@ -66,6 +67,14 @@ export const alarmKeys = {
     조회하는 동안 온 이벤트는 모아 두었다가 응답 목록에 다시 반영합니다 (응답이 그 이벤트보다 먼저 만들어졌을 수 있음). 해소(`CLEARED`)는 목록에서 뺍니다.
   - 확인은 응답 알람을 바로 반영하고, 409 · 404면 목록을 다시 맞춥니다. 공통 오류 안내 계층이 생기기 전까지 실패 문구는 카드 · 배너에 직접 보입니다.
   - 미리보기(서버 없음)는 같은 키 자리에 목 알람(`preview.ts`, 맵 Worker와 같은 시드)을 꽂고, 확인은 이 화면 안에서만 바뀝니다.
+    미리보기에서 리셋이 끝나면(`COMMAND_UPDATED` RESET DONE) 그 로봇의 장애 알람을 목록에서 뺍니다 (라이브는 서버가 `ALARM_UPDATED`로 알림).
+- **로봇 상세 · 명령**(`features/robots`):
+  - 상세는 `GET /robots/{code}`, 키 `['robots', 'detail', 원천, 코드]`. 라이브는 1초마다 다시 받아 경로선 · 하는 일 · 처리 중 명령을 맞춥니다 (미션 이벤트가 생기기 전까지, 숨긴 탭에서는 멈춤).
+    맵 표시(경로선)와 패널이 같은 쿼리를 써서 요청은 한 번입니다. 실시간 값(상태 · 배터리 · 위치)은 REST가 아니라 텔레메트리 4Hz 요약(`selectedRobot`)에서 읽습니다.
+  - 명령 목록은 키 `['robots', 'commands', 원천, 코드]` 한 칸에 접수 응답 · `COMMAND_UPDATED` · 조회 결과를 모읍니다. 같은 명령은 단계가 앞서는 쪽만 남겨(`applyCommand`)
+    접수 응답(REQUESTED)이 WebSocket의 SENT · DONE보다 늦게 와도 되돌아가지 않습니다. 선택할 때 한 번 `GET /commands?robotCode=&size=5`로 받아 캐시에 있던 것과 합칩니다.
+    이벤트는 캐시가 있는 로봇만 고칩니다 (빈 캐시를 만들면 그 로봇을 고를 때 조회를 건너뜀).
+  - 처리 중으로 알고 있던 명령이 상세의 `pendingCommand`에서 사라졌으면 2초 뒤 `GET /commands/{id}`로 한 번 맞춥니다 (끊긴 동안 이벤트를 놓쳤을 때).
 
 ## 4. 목록 · 이력 화면
 
@@ -81,6 +90,10 @@ export const alarmKeys = {
   낙관적 업데이트(먼저 성공으로 그리기)도 쓰지 않습니다 — 관제 화면에서 실제와 다른 상태를 보여 주면 안 됩니다.
 - 권한이 없으면(익명 = VIEWER) 버튼을 비활성으로 두고 이유를 툴팁으로 보여 줍니다. 서버도 막지만 화면에서 먼저 막습니다.
 - 데모 모드(녹화 재생)에서는 명령 · 확인 버튼을 모두 막습니다.
+- **지금 상태**(`features/robots/CommandPanel.tsx`): 일시정지 · 재개 · 복귀 · 리셋. 복귀 · 리셋은 패널 안 확인 상자로 한 번 더 묻고(화면설계서 M02-1),
+  처리 중이면 그 로봇 버튼을 모두 막습니다(M02-2). 버튼은 서버 시뮬레이터의 거부 규칙과 같게 미리 막고 이유를 `title`로 보여 줍니다(`commandAvailability`) —
+  그래도 그사이 상태가 바뀌면 서버가 `REJECTED`로 알립니다. 진행은 요청 → 전송 → 수신 확인, 결과는 "완료 · 수신 241ms" · "거부 · 사유" · "시간 초과 (5초)"로 보입니다.
+  권한(VIEWER 비활성)은 로그인 기능과 함께 붙입니다. 미리보기는 REST 대신 Worker의 목 함대로 보내 같은 이벤트를 받습니다 (복귀는 흉내 내지 않아 버튼을 막음).
 
 ## 6. 라이브 / 데모 판단 (ADR 0014, 설계서 13-1)
 

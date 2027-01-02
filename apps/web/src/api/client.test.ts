@@ -42,4 +42,22 @@ describe('REST 클라이언트 (docs/guide/web-api.md 1장)', () => {
     await expect(api.get('/x')).rejects.toMatchObject({ status: 502, message: 'HTTP 502' });
     await expect(api.get('/x')).resolves.toEqual({ ok: true });
   });
+
+  it('본문은 JSON으로, 요청별 헤더(Idempotency-Key)는 그대로 보낸다', async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ id: 'c1' }), { status: 202 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await api.post('/api/v1/robots/AMR-0001/commands', {
+      body: { type: 'PAUSE' },
+      headers: { 'Idempotency-Key': 'k-1' },
+    });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.body).toBe('{"type":"PAUSE"}');
+    expect(init.headers).toMatchObject({
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'Idempotency-Key': 'k-1',
+    });
+  });
 });

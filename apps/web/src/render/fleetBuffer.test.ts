@@ -109,4 +109,14 @@ describe('FleetBuffer (설계서 8-2 스냅샷 보간)', () => {
     buf.sample(1000, out);
     expect([out.x[0], out.x[1]]).toEqual([3, 7]);
   });
+
+  it('속도는 최근 두 스냅샷 사이 거리 ÷ 시간이고, 스냅샷이 하나면 0', () => {
+    const buf = new FleetBuffer();
+    buf.push(frame(1, 1000, [robot({ x: 0 }), robot({ robotIndex: 1, x: 5 })]), 1000);
+    expect(buf.speedOf(0)).toBe(0);
+    buf.push(frame(2, 1100, [robot({ x: 0.15 }), robot({ robotIndex: 1, x: 5, y: 0.1 })]), 1100);
+    expect(buf.speedOf(0)).toBeCloseTo(1.5);
+    expect(buf.speedOf(1)).toBeCloseTo(1);
+    expect(buf.speedOf(7)).toBe(0);
+  });
 });

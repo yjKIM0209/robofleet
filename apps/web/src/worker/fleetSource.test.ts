@@ -76,4 +76,38 @@ describe('Worker 데이터 원천 (설계서 8-1 · 8-7)', () => {
     source.stop();
     expect(h.timer()).toBeNull();
   });
+
+  it('미리보기 원격 명령은 목 함대로 흉내 내 COMMAND_UPDATED 이벤트(순번 1부터)로 알린다', () => {
+    const h = harness();
+    const source = new PreviewSource(map, config, { ...h.deps, random: () => 0 });
+    source.start();
+    source.command(0, {
+      id: 'c1',
+      target: 'ROBOT',
+      robotCode: 'AMR-0001',
+      type: 'PAUSE',
+      status: 'REQUESTED',
+      requestedBy: '미리보기',
+      requestedAt: new Date(1_000_000).toISOString(),
+      sentAt: null,
+      ackedAt: null,
+      completedAt: null,
+      latencyMs: null,
+      failureReason: null,
+      idempotencyKey: 'c1',
+    });
+    h.advance(100);
+    h.advance(100);
+    const events = h.posted
+      .map((p) => p.message)
+      .filter((m) => m.type === 'event')
+      .map((m) =>
+        m.type === 'event' ? [m.event.seq, m.event.type, m.event.payload.status] : null,
+      );
+    expect(events).toEqual([
+      [1, 'COMMAND_UPDATED', 'SENT'],
+      [2, 'COMMAND_UPDATED', 'ACKED'],
+      [3, 'COMMAND_UPDATED', 'DONE'],
+    ]);
+  });
 });

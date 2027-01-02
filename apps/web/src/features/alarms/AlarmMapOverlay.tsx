@@ -40,7 +40,7 @@ function CriticalBanner({ alarms }: { alarms: Parameters<typeof bannerAlarm>[0] 
   return (
     <section
       aria-label="CRITICAL 알람"
-      className="absolute top-3 left-1/2 z-10 w-max max-w-[calc(100%-14rem)] -translate-x-1/2 rounded-md border border-danger/70 bg-surface/95 px-3 py-2 shadow-lg backdrop-blur"
+      className="absolute top-3 left-3 z-10 w-max max-w-[calc(100%-25rem)] rounded-md border border-danger/70 bg-surface/95 px-3 py-2 shadow-lg backdrop-blur"
     >
       {/* 읽기 프로그램에는 알람이 바뀔 때만 알림 (상대 시각이 매초 바뀌어도 다시 읽지 않게) */}
       <p className="sr-only" role="alert">

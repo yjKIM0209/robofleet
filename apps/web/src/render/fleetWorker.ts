@@ -1,3 +1,4 @@
+import type { Schemas } from '@/api/schema';
 import type { TelemetryFrame } from '@/protocol/telemetry';
 import type { FromWorker, LiveEvent, ToWorker } from '@/worker/messages';
 
@@ -17,6 +18,8 @@ export type FleetWorker = {
   setVisible(visible: boolean): void;
   /** 사용자 조작 알림. 1분에 한 번만 서버로 보냅니다 (protocol/ws-v1.md ACTIVE) */
   markActive(): void;
+  /** 미리보기 원격 명령 (라이브면 Worker가 무시) */
+  command(robot: number, command: Schemas['Command']): void;
   stop(): void;
 };
 
@@ -71,6 +74,7 @@ export function startFleetWorker(
       lastActiveAt = now;
       post({ type: 'active' });
     },
+    command: (robot, command) => post({ type: 'command', robot, command }),
     stop: () => {
       post({ type: 'stop' });
       worker.terminate();
