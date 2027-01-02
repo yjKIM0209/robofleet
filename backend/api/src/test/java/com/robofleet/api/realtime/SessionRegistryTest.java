@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -34,6 +35,20 @@ class SessionRegistryTest {
 
     private static int marker(WebSocketMessage<?> m) {
         return ((BinaryMessage) m).getPayload().get(0);
+    }
+
+    /**
+     * 전송 스레드가 방금 보낸 메시지의 '보내는 중' 표시를 지울 때까지 기다립니다. 테스트는 메시지를 받자마자 시계를 옮기는데, 그 사이 전송 스레드가 아직 표시를 못
+     * 지웠으면 sweep이 느린 세션으로 잘못 보고 끊습니다.
+     */
+    private void awaitSent(FleetClient... clients) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        for (FleetClient client : clients) {
+            while (client.sendingMillis(clock.millis() + 1) != 0) {
+                assertThat(System.nanoTime() < deadline).isTrue();
+                Thread.sleep(1);
+            }
+        }
     }
 
     @Test
@@ -109,15 +124,17 @@ class SessionRegistryTest {
     void 무조작_30분이면_4002로_끊고_ACTIVE면_유지하며_15초마다_ping() throws Exception {
         FakeSession quiet = new FakeSession("quiet");
         FakeSession busy = new FakeSession("busy");
-        registry.open(quiet, new TextMessage("hello"));
+        FleetClient idle = registry.open(quiet, new TextMessage("hello"));
         FleetClient active = registry.open(busy, new TextMessage("hello"));
         quiet.next();
         busy.next();
+        awaitSent(idle, active);
 
         clock.advance(Duration.ofSeconds(16));
         registry.sweep();
         assertThat(quiet.next()).isInstanceOf(PingMessage.class);
         assertThat(busy.next()).isInstanceOf(PingMessage.class);
+        awaitSent(idle, active);
 
         clock.advance(Duration.ofMinutes(20));
         active.markActive();
