@@ -168,6 +168,14 @@ cd backend
 - 백엔드 테스트(`./gradlew build`)도 Testcontainers로 PostgreSQL을 띄우므로 **Docker Desktop이 켜져 있어야** 합니다.
 - 백엔드를 켠 채로 http://localhost:15173 을 열면 헤더 배지가 **라이브**로 바뀝니다 (서버 시뮬레이터를 실시간으로 받음). 백엔드가 꺼져 있으면 **미리보기 데이터**로 열립니다.
   `.env`의 `VITE_WS_URL`이 비어 있으면 항상 미리보기입니다.
+- **시연 모드(수동 데드락 해소)**: 데드락이 저절로 풀리지 않고 복귀(RETURN_HOME) 명령으로 풀게 하려면 백엔드를 이렇게 켭니다.
+  장애 시나리오 · 명령은 `http/local.http`(VS Code REST Client)에서 보낼 수 있습니다.
+
+```bash
+./gradlew :api:bootTestRun --args='--robofleet.sim.auto-resolve-deadlock=false'
+# 윈도우 PowerShell: 이 창에서만 켜고, 끝나면 창을 닫거나 Remove-Item Env:ROBOFLEET_SIM_AUTORESOLVEDEADLOCK
+$env:ROBOFLEET_SIM_AUTORESOLVEDEADLOCK="false"; .\gradlew.bat :api:bootTestRun
+```
 
 검사 명령: 프론트 `pnpm verify`, 백엔드 `cd backend && ./gradlew spotlessCheck build`.
 처음 Gradle을 실행하면 Gradle 9.8.2와 의존성을 내려받느라 몇 분 걸립니다.
@@ -194,7 +202,7 @@ cd backend
 5. `ApiApplication` 실행 구성 → Active profiles: `local`
 6. 테스트는 Gradle로 실행합니다 (기본값). CI와 같은 결과가 나옵니다.
 
-> Ultimate 30일 체험은 한 번뿐이므로 2주차(관제 도메인 · 보안) 시작일에 켜는 것을 권장합니다 (설계서 5-3).
+> Ultimate 30일 체험은 한 번뿐이므로 관제 도메인 · 보안 작업을 시작하는 날 켜는 것을 권장합니다 (설계서 5-3).
 
 ### Claude Code — 저장소 루트에서 `claude`
 
@@ -228,12 +236,12 @@ cd backend
 ```text
 PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lock 파일 변경 시) pnpm verify
                            ├─▶ backend  (backend · protocol 변경 시) spotlessCheck build
-                           ├─▶ contract (2주차) OpenAPI → TS 타입 재생성 → 차이 있으면 실패
+                           ├─▶ contract (예정) OpenAPI → TS 타입 재생성 → 차이 있으면 실패
                            └─▶ ci-ok    (위 결과 종합, 유일한 필수 체크)
 ```
 
 - 바뀐 쪽만 검사합니다. `protocol/`이 바뀌면 양쪽 다 검사합니다.
-- 2주차부터 백엔드 테스트는 Testcontainers로 실제 PostgreSQL을 띄웁니다 (GitHub 러너에 Docker 기본 제공).
+- 백엔드 테스트는 Testcontainers로 실제 PostgreSQL을 띄웁니다 (GitHub 러너에 Docker 기본 제공).
 - 의존성: Renovate가 매주 월요일 패치를 묶어 PR을 만듭니다. 마이너 · 메이저는 ADR 0007 갱신 후 대시보드에서 승인.
 
 ### CD — 공개 URL은 정적 데모가 기본 (ADR 0014)
@@ -241,7 +249,7 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 | 대상 | 방식 | 트리거 |
 | :--- | :--- | :--- |
 | 웹 (상시) | Cloudflare Pages Git 연동 (아래 설정값). 주소 https://robofleet.pages.dev | PR마다 미리보기 URL, `main` 푸시 시 운영 배포 (2026-12-30 연결) |
-| 라이브 서버 (선택) | `deploy.yml`(수동 실행): arm64 러너에서 jar → `linux/arm64` 이미지 → GHCR → SSH로 VM에서 `docker compose pull && up -d` → 헬스 체크 | 4주차, 필요할 때만 |
+| 라이브 서버 (선택) | `deploy.yml`(수동 실행): arm64 러너에서 jar → `linux/arm64` 이미지 → GHCR → SSH로 VM에서 `docker compose pull && up -d` → 헬스 체크 | 서버 배포 작업 때, 필요할 때만 |
 
 **Cloudflare Pages 설정값** (대시보드 Workers & Pages → `robofleet` → Settings에서 바꿈)
 
@@ -267,7 +275,7 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
   DB 비밀번호 등 운영 값은 VM의 `.env`에만 둡니다.
 - 정기 작업은 GitHub 예약 워크플로를 쓰지 않습니다(공개 저장소는 60일간 활동이 없으면 멈춤). 서버 안 `@Scheduled`로 돌립니다.
 
-### 라이브 서버 작업은 맥에서 (4주차 · 선택)
+### 라이브 서버 작업은 맥에서 (선택)
 
 - Oracle Cloud 무료 계정 그대로(종량제 전환 안 함), A1 VM 2 OCPU · 12GB(2026-06부터 무료 한도). 생성이 "용량 부족"으로
   실패하면 시간대 · 리전을 바꿔 몇 번 시도하고, 그래도 안 되면 건너뜁니다 — 공개 URL은 데모로 이미 동작합니다.
@@ -276,7 +284,7 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 - 서버용 SSH 키는 맥에서 새로 만들고(`ssh-keygen -t ed25519 -f ~/.ssh/robofleet_oci`), 키 파일을 PC 간에 복사하지 않습니다.
   윈도우에서도 접속이 필요하면 윈도우에서 키를 따로 만들어 VM에 추가합니다.
 - VM이 회수 · 삭제돼도 다시 만들 수 있게 `deploy/oracle/`(cloud-init · `docker-compose.prod.yml` · Caddyfile)과
-  `docs/deploy.md`를 4주차에 남깁니다. DB는 데모 데이터라 시작할 때 시드로 다시 만듭니다.
+  `docs/deploy.md`를 서버 배포 작업 때 남깁니다. DB는 데모 데이터라 시작할 때 시드로 다시 만듭니다.
 
 ---
 
@@ -343,5 +351,6 @@ PR · main push ─▶ changes ─┬─▶ web      (apps/web · protocol · lo
 | 2026-12-30 | Cloudflare Pages 연결(0-6) — 실제 설정값 기록: 저장소 루트에서 `pnpm build` → `apps/web/dist`, `PNPM_VERSION`, Node는 `.nvmrc`. 빌드 조건은 두지 않음 |
 | 2026-12-30 | `scripts/ship.ps1` · `ship.sh` 추가 — 검사 → PR → CI 대기 → 병합을 한 줄로 (7장, 작업 흐름 가이드 5장) |
 | 2026-12-30 | 첫 실행에 라이브 화면 확인 추가 — 백엔드를 켜고 웹을 열면 배지가 "라이브", 꺼져 있으면 "미리보기 데이터" |
+| 2026-12-31 | 시연 모드(수동 데드락 해소) 켜는 법 추가 — `robofleet.sim.auto-resolve-deadlock=false` |
 | 2026-12-31 | 백엔드 기본 포트를 8080 → 18080으로 변경 (다른 Spring · Tomcat 서버와 충돌 방지). 기존 `.env`는 세 줄(`API_PORT` · `VITE_API_BASE` · `VITE_WS_URL`)을 고쳐야 함 |
 | 2026-12-31 | 프론트 개발 서버 포트를 5173 → 15173으로 변경 (다른 Vite 프로젝트와 충돌 방지) |

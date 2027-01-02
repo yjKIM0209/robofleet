@@ -2,6 +2,7 @@ package com.robofleet.api.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.robofleet.api.command.CommandRelay;
 import com.robofleet.api.sim.SimProperties;
 import com.robofleet.api.sim.SimulationRunner;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -32,10 +33,11 @@ class StressModeBroadcastTest {
 
     private SimulationRunner runner(int robots, boolean stressMode, boolean publicDemo) {
         return new SimulationRunner(
-                new SimProperties(1, robots, 100, true, stressMode),
+                new SimProperties(1, robots, 100, true, stressMode, true),
                 sessions,
                 new TelemetryBroadcaster(sessions),
                 List.of(),
+                new CommandRelay(),
                 clock,
                 meters,
                 publicDemo);

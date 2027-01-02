@@ -60,6 +60,9 @@ final class Robot {
     /** 장애 시나리오로 멈춘 부위 (상태 ERROR일 때만, 없으면 null) */
     FaultComponent fault;
 
+    /** 일시정지 전 상태 (RESUME 때 돌아갈 곳, 일시정지가 아니면 null) */
+    RobotStatus pausedFrom;
+
     Robot(int index) {
         this.index = index;
     }

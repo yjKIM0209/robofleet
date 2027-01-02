@@ -56,6 +56,11 @@ robofleet:
     pause-when-idle: true
     # 부하 측정 모드: 통행 규칙 · 운행 상한을 끄고 robot-count대를 모두 움직임 (렌더링 측정용, 최대 5,000대, 공개 데모 서버는 무시)
     stress-mode: false
+    # 자동 데드락 해소 (설계서 9-3). false면 데드락이 저절로 풀리지 않아 복귀(RETURN_HOME) 명령으로 풂 — "알람 → 확인 → 조치" 시연용
+    auto-resolve-deadlock: true
+  command:
+    # 원격 명령이 통신 오류로 실패하는 비율 (설계서 6-4: 약 2%, 응답 지연 100~300ms는 고정)
+    failure-rate: 0.02
   ws:
     # 동시 접속 상한(넘으면 4001) · 무조작 종료(4002) — 설계서 13-3
     max-sessions: 20

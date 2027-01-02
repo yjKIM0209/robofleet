@@ -3,7 +3,7 @@
 [`openapi-v1.yaml`](openapi-v1.yaml)을 사람이 읽기 쉽게 요약한 문서입니다. 근거는 설계서 7-1 · 7-4 · 9-5, 화면설계서 6장 "데이터" 열,
 설계서와 다르게 정한 점은 [ADR 0015](../docs/adr/0015-rest-contract-draft.md)입니다.
 
-- **원본**: 2주차까지는 `openapi-v1.yaml`(이 초안). 컨트롤러가 생기면 백엔드 springdoc 출력이 원본이 되고 이 파일을 대신합니다.
+- **원본**: 지금은 `openapi-v1.yaml`(이 초안). 백엔드 컨트롤러는 이 파일과 같은 모양 · 설명을 따르고, 나중에는 springdoc 출력이 원본이 되어 이 파일을 대신합니다.
 - **프론트 타입**: `pnpm api:gen` → `apps/web/src/api/generated/schema.d.ts` (손으로 고치지 않음). 화면 코드에서는 `Schemas['Alarm']`처럼 씁니다 (`src/api/schema.ts`).
   `pnpm verify`의 `api:check`가 생성물이 초안과 다르면 실패합니다.
 - **목 데이터**: 서버 없이 화면을 만들 때는 `apps/web/src/mock/`이 같은 타입으로 응답 모양을 만들어 줍니다.
@@ -65,9 +65,10 @@
 | `HELLO` | 버전 · 틱 · seq · 로봇 수 · 공개 데모 | 버전 · 틱 · seq · `sim: SimState` |
 | 상태 검증 실패한 명령 | (정하지 않음) | `202` + `REJECTED` + `failureReason`, 이력에 남김 |
 | `GET /auth/me` 미로그인 | (정하지 않음) | `200` `{ authenticated: false, role: VIEWER }` |
-| 명령 단계 시각 | DB에 `requested_at` · `completed_at`만 | 응답에 `sentAt` · `ackedAt` 추가 → 2주차 `V2` 마이그레이션 |
+| 명령 단계 시각 | DB에 `requested_at` · `completed_at`만 | 응답에 `sentAt` · `ackedAt` 추가 → `V2` 마이그레이션 (적용함) |
+| 로봇 상세 | 모델 · 고장 부위 · 미션 · 명령 · 알람 | 여기에 `status` · `task` · `parked` · `loaded` · `goalNodeId` · `route` 추가 — 미션 저장 전에도 "하는 일"과 경로선을 보여 주려고 |
 
 ## 변경 규칙
 
-- 초안 기간(2주차 전)에는 이 YAML을 고치고 `pnpm api:gen`으로 프론트 생성물을 같은 PR에서 갱신합니다.
+- 이 YAML을 고치면 `pnpm api:gen`으로 프론트 생성물을 같은 PR에서 갱신합니다.
 - 필드 추가는 하위 호환, 이름 변경 · 삭제는 화면 · 서버를 같은 PR에서 고칩니다. 이벤트를 바꾸면 `ws-v1.md`도 고칩니다.

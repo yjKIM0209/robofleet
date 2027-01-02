@@ -74,6 +74,8 @@ erDiagram
         varchar status
         bigint requested_by FK
         timestamptz requested_at
+        timestamptz sent_at "V2"
+        timestamptz acked_at "V2"
         timestamptz completed_at
         varchar failure_reason
     }
@@ -86,7 +88,7 @@ erDiagram
 | `missions` | `(status, created_at)`, `(robot_id, created_at DESC)`, `(created_at)` | 목록 · 로봇별 이력 · 보관 정리 |
 | `mission_events` | `(mission_id, occurred_at)`, `(occurred_at)` | 미션 상세 · 보관 정리 |
 | `alarms` | `(status, raised_at DESC)`, `(robot_id, raised_at DESC)`, `(raised_at)` | 활성 알람 · 로봇별 이력 · 보관 정리 |
-| `robot_commands` | `idempotency_key` UNIQUE, `(robot_id, requested_at DESC)`, `(requested_at)` | 중복 요청 방지 · 로봇별 이력 · 보관 정리 |
+| `robot_commands` | `idempotency_key` UNIQUE, `(robot_id, requested_at DESC)`, `(requested_at)`, 끝나지 않은 명령만 `(robot_id, requested_at DESC)` (V2 부분 인덱스) | 중복 요청 방지 · 로봇별 이력 · 보관 정리 · 처리 중 명령 찾기 |
 
 ## 설계서와 다른 점 (V1)
 
@@ -104,9 +106,10 @@ erDiagram
 - `warehouse_maps`: 현재 맵(`warehouse-60x40` v1, `graph`는 맵 JSON v1)이 없으면 넣습니다.
 - `robots`: `AMR-0001`부터 설정한 로봇 수(`robofleet.sim.robot-count`)만큼 없는 행을 넣습니다. 로봇 수를 줄여도 지우지 않습니다(이력이 참조).
 - `alarms`: 시작할 때 이전 실행에서 열려 있던 알람(`ACTIVE` · `ACKED`)을 `CLEARED`로 바꿉니다 (시뮬레이터가 새로 시작하므로).
+- `robot_commands`: 시작할 때 이전 실행에서 끝나지 않은 명령(`REQUESTED` · `SENT` · `ACKED`)을 `FAILED`("서버가 다시 시작되어 중단되었습니다")로 닫습니다.
 
 ## 다음 마이그레이션 예정
 
 | 버전 | 언제 | 내용 | 근거 |
 | :--- | :--- | :--- | :--- |
-| `V2` | 명령 API를 만들 때 | `robot_commands`에 `sent_at` · `acked_at` 추가 | REST 초안의 명령 단계 시각 (H02 상세, ADR 0015) |
+| (적용함) `V2__command_stage_times` | 명령 API | `robot_commands`에 `sent_at` · `acked_at` 추가, 끝나지 않은 명령 부분 인덱스 | REST 초안의 명령 단계 시각 (H02 상세, ADR 0015) |

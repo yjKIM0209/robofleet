@@ -210,6 +210,18 @@ public class AlarmService implements SimEventListener, SmartLifecycle {
         return alarm;
     }
 
+    /** 이 로봇의 최근 알람 (최신순, 해소된 것 포함) */
+    public List<Alarm> recent(long robotId, int limit) {
+        return tx.execute(
+                status ->
+                        repository
+                                .findByRobotIdOrderByRaisedAtDescIdDesc(
+                                        robotId, PageRequest.of(0, limit))
+                                .stream()
+                                .map(this::toDto)
+                                .toList());
+    }
+
     public Alarm get(long id) {
         return tx.execute(status -> toDto(repository.findById(id).orElseThrow(() -> notFound(id))));
     }

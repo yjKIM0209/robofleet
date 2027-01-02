@@ -38,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "robofleet.ws.max-sessions=2")
+        properties = {"robofleet.ws.max-sessions=2", "robofleet.command.failure-rate=0"})
 @Import(TestcontainersConfiguration.class)
 class AlarmFlowTest {
 

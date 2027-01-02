@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** 실제 서버를 띄워 {@code /ws/fleet}에 접속해 봅니다 (protocol/ws-v1.md). */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "robofleet.ws.max-sessions=2")
+        properties = {"robofleet.ws.max-sessions=2", "robofleet.command.failure-rate=0"})
 @Import(TestcontainersConfiguration.class)
 class FleetWebSocketTest {
 

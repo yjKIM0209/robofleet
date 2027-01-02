@@ -40,6 +40,9 @@ final class AlarmMonitor {
     /** 순환 키 → 처음 본 틱 */
     private Map<String, Long> cycleSince = new LinkedHashMap<>();
 
+    /** 마지막 데드락 검사에서 DEADLOCK 알람(3초 넘게 이어진 순환)에 들어 있던 로봇 */
+    private boolean[] deadlocked = new boolean[0];
+
     private final List<AlarmEvent> events = new ArrayList<>();
 
     void update(long tick, Robot[] robots, RuleChecker.Result check) {
@@ -58,6 +61,14 @@ final class AlarmMonitor {
         List<AlarmEvent> out = List.copyOf(events);
         events.clear();
         return out;
+    }
+
+    /**
+     * 이 로봇이 지금 DEADLOCK 알람(3초 넘게 이어진 순환)에 들어 있는지 (1초마다 갱신). 수동 해소 모드에서 우회 계산을 막는 데 씁니다 — 3초 전의 일시
+     * 정체는 자동 모드처럼 2.5초 우회로 풀리게 두어야 맵 전체가 굳지 않습니다.
+     */
+    boolean inDeadlock(int robot) {
+        return robot < deadlocked.length && deadlocked[robot];
     }
 
     /** 지금 켜져 있는 알람 (발생 순서) */
@@ -193,6 +204,7 @@ final class AlarmMonitor {
             }
         }
         byte[] state = new byte[n]; // 0 처음, 1 지금 따라가는 중, 2 끝
+        boolean[] members = new boolean[n];
         Map<String, Long> seen = new LinkedHashMap<>();
         Map<String, SimAlarm> out = new LinkedHashMap<>();
         List<Integer> path = new ArrayList<>();
@@ -217,6 +229,9 @@ final class AlarmMonitor {
                 long since = cycleSince.getOrDefault(key.toString(), tick);
                 seen.put(key.toString(), since);
                 if (tick - since >= DEADLOCK_TICKS) {
+                    for (int member : cycle) {
+                        members[member] = true;
+                    }
                     int first = cycle.get(0);
                     out.put(
                             key.toString(),
@@ -238,6 +253,7 @@ final class AlarmMonitor {
             }
         }
         cycleSince = seen;
+        deadlocked = members;
         return out;
     }
 

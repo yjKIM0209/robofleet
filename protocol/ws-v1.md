@@ -31,7 +31,7 @@
 | `HELLO` | 연결 직후 한 번 | `HelloPayload`: `protocolVersion`(1), `tickHz`(10), `seq`(현재 순번), `sim`(`SimState` — 보유 대수 · 운행 상한 · 속도 · 정지 · 시나리오 · 공개 데모 · 복구 시각) |
 | `ALARM_RAISED` | 알람 발생 | `Alarm` (`status: ACTIVE`) |
 | `ALARM_UPDATED` | 확인 · 해소 | `Alarm` (`status: ACKED` · `CLEARED`) |
-| `COMMAND_UPDATED` | 명령 상태 변화 | `Command` (`SENT` · `ACKED` · `DONE` · `FAILED` · `TIMEOUT` · `REJECTED`) |
+| `COMMAND_UPDATED` | 명령 상태 변화 (접수 순간 포함) | `Command` (`REQUESTED` · `SENT` · `ACKED` · `DONE` · `FAILED` · `TIMEOUT` · `REJECTED`) |
 | `MISSION_UPDATED` | 미션 상태 변화 (수동 · 업로드 미션만) | `Mission` |
 | `FLEET_RESET` | 로봇 수가 바뀜 | `{ robotCount }` → 클라이언트는 `GET /robots`를 다시 조회 |
 | `SIM_STATE` | 시뮬레이터 상태 변화 | `SimState` |

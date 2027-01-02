@@ -37,16 +37,21 @@ export type FromWorker =
       seq?: number;
       reason?: LiveEndReason;
     }
-  /** 서버 이벤트 (알람 발생 · 변경). 메인 스레드가 쿼리 캐시에 합칩니다 (설계서 8-4) */
+  /** 서버 이벤트 (알람 발생 · 변경, 명령 상태). 메인 스레드가 쿼리 캐시에 합칩니다 (설계서 8-4) */
   | { type: 'event'; event: LiveEvent }
   | { type: 'error'; message: string };
 
-/** Worker가 메인 스레드로 넘기는 서버 이벤트. 명령 · 미션 이벤트는 해당 화면을 만들 때 더합니다 */
-export type LiveEvent = Schemas['AlarmRaisedEvent'] | Schemas['AlarmUpdatedEvent'];
+/**
+ * Worker가 메인 스레드로 넘기는 서버 이벤트 (알람 · 명령). 순번(seq)은 모든 이벤트가 나눠 쓰므로, 받는 쪽은 자기가 쓰지 않는 종류도 순번 확인에는 셉니다.
+ * 미션 이벤트는 미션 화면을 만들 때 더합니다.
+ */
+export type LiveEvent =
+  Schemas['AlarmRaisedEvent'] | Schemas['AlarmUpdatedEvent'] | Schemas['CommandUpdatedEvent'];
 
 const LIVE_EVENT_TYPES: ReadonlySet<string> = new Set<LiveEvent['type']>([
   'ALARM_RAISED',
   'ALARM_UPDATED',
+  'COMMAND_UPDATED',
 ]);
 
 /** JSON 메시지가 넘길 서버 이벤트인지 (봉투 모양만 봅니다: type · seq · payload) */
