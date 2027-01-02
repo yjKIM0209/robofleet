@@ -3,6 +3,7 @@ import { createRandom } from '@/lib/random';
 import { isPocket, type WarehouseMapV1 } from '@/protocol/map';
 import {
   FLAG_ALARM,
+  FLAG_COMMAND,
   FLAG_LOADED,
   RobotStatusCode,
   encodeTelemetry,
@@ -57,7 +58,17 @@ export type MockFleet = {
   nodes(): { node: Int32Array; target: Int32Array };
   /** 장애(ERROR) 로봇의 고장 부위, 아니면 null */
   faultOf(index: number): Schemas['FaultComponent'] | null;
+  /** 원격 명령을 보낼 수 없는 이유 (보낼 수 있으면 null). 서버 시뮬레이터(Simulator.rejectReason)와 같은 문구 */
+  commandRejectReason(index: number, type: Schemas['RobotCommandType']): string | null;
+  /** 원격 명령 실행 (로봇이 받은 순간). 그사이 상태가 바뀌어 할 수 없으면 이유, 성공하면 null */
+  executeCommand(index: number, type: Schemas['RobotCommandType']): string | null;
+  /** 처리 중인 명령 표시 (텔레메트리 flags bit2) */
+  markCommand(index: number, pending: boolean): void;
 };
+
+/** 미리보기에서 흉내 내지 않는 명령의 거부 사유 */
+export const MOCK_RETURN_HOME_REFUSAL =
+  '미리보기 데이터에서는 복귀를 흉내 내지 않습니다 (라이브 서버에서 동작합니다)';
 
 const TICK_MS = 100;
 const CHARGING_COUNT = 12;
@@ -124,6 +135,8 @@ export function createMockFleet(map: WarehouseMapV1, options: MockFleetOptions =
   const status = new Uint8Array(robotCount);
   const loaded = new Uint8Array(robotCount);
   const work = new Uint16Array(robotCount);
+  const pausedFrom = new Uint8Array(robotCount);
+  const commanding = new Uint8Array(robotCount);
   const fault: (Schemas['FaultComponent'] | null)[] = new Array<Schemas['FaultComponent'] | null>(
     robotCount,
   ).fill(null);
@@ -193,6 +206,7 @@ export function createMockFleet(map: WarehouseMapV1, options: MockFleetOptions =
   };
 
   const moveActive = (r: number) => {
+    if (status[r] === RobotStatusCode.PAUSED || status[r] === RobotStatusCode.ERROR) return;
     if (status[r] === RobotStatusCode.LOADING) {
       if (--work[r] === 0) {
         loaded[r] ^= 1;
@@ -254,9 +268,50 @@ export function createMockFleet(map: WarehouseMapV1, options: MockFleetOptions =
       const alarm =
         status[r] === RobotStatusCode.ERROR ||
         (battery[r] < LOW_BATTERY && status[r] !== RobotStatusCode.CHARGING);
-      input.flags = (loaded[r] ? FLAG_LOADED : 0) | (alarm ? FLAG_ALARM : 0);
+      input.flags =
+        (loaded[r] ? FLAG_LOADED : 0) |
+        (alarm ? FLAG_ALARM : 0) |
+        (commanding[r] ? FLAG_COMMAND : 0);
     }
     return inputs;
+  };
+
+  const commandRejectReason = (r: number, type: Schemas['RobotCommandType']): string | null => {
+    if (r < 0 || r >= robotCount) return '없는 로봇입니다';
+    if (status[r] === RobotStatusCode.OFFLINE) return '통신이 끊긴 로봇입니다';
+    switch (type) {
+      case 'PAUSE':
+        if (status[r] === RobotStatusCode.ERROR) return '장애 상태입니다. 리셋을 먼저 하세요';
+        return status[r] === RobotStatusCode.PAUSED ? '이미 일시정지 상태입니다' : null;
+      case 'RESUME':
+        return status[r] === RobotStatusCode.PAUSED ? null : '일시정지 상태가 아닙니다';
+      case 'RETURN_HOME':
+        if (status[r] === RobotStatusCode.ERROR) return '장애 상태입니다. 리셋을 먼저 하세요';
+        return MOCK_RETURN_HOME_REFUSAL;
+      case 'RESET':
+        return status[r] === RobotStatusCode.ERROR ? null : '장애 상태가 아닙니다';
+    }
+  };
+
+  const executeCommand = (r: number, type: Schemas['RobotCommandType']): string | null => {
+    const refused = commandRejectReason(r, type);
+    if (refused !== null) return refused;
+    switch (type) {
+      case 'PAUSE':
+        pausedFrom[r] = status[r];
+        status[r] = RobotStatusCode.PAUSED;
+        break;
+      case 'RESUME':
+        status[r] = pausedFrom[r];
+        break;
+      case 'RESET':
+        fault[r] = null;
+        status[r] = RobotStatusCode.IDLE;
+        break;
+      case 'RETURN_HOME':
+        break; // commandRejectReason이 항상 거부
+    }
+    return null;
   };
 
   return {
@@ -280,5 +335,10 @@ export function createMockFleet(map: WarehouseMapV1, options: MockFleetOptions =
       encodeTelemetry(tick, serverTimeMs, telemetry()),
     nodes: () => ({ node: node.slice(), target: target.slice() }),
     faultOf: (index) => fault[index] ?? null,
+    commandRejectReason,
+    executeCommand,
+    markCommand(index, pending) {
+      if (index >= 0 && index < robotCount) commanding[index] = pending ? 1 : 0;
+    },
   };
 }

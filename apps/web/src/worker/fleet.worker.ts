@@ -35,6 +35,9 @@ scope.onmessage = (event) => {
     case 'active':
       if (source instanceof LiveSource) source.markActive();
       break;
+    case 'command':
+      if (source instanceof PreviewSource) source.command(message.robot, message.command);
+      break;
     case 'stop':
       stopped = true;
       source?.stop();

@@ -12,7 +12,11 @@ import { startFleetWorker } from './fleetWorker';
 import { setMapController } from './mapController';
 import { createMapBase, createRackFrames } from './mapLayer';
 import { MAP_PALETTE, type MapPalette } from './palette';
+import { pickRobot } from './pick';
 import { RobotLayer, createRobotTextures } from './robotLayer';
+import { readSelectedRobot, selectedRobot } from './selectedRobot';
+import { selection } from './selection';
+import { SelectionLayer } from './selectionLayer';
 
 /** 미리보기(목 데이터) 규모 (Worker 목 피드 시드는 PREVIEW_FLEET.seed와 같은 기본값) */
 const PREVIEW = { robotCount: PREVIEW_FLEET.robotCount, activeCount: PREVIEW_FLEET.activeCount };
@@ -24,12 +28,16 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
 const STATS_INTERVAL_MS = 250;
 /** FPS · 수신량을 재는 구간 */
 const RATE_WINDOW_MS = 1000;
+/** 클릭 판정 반지름: 로봇(지름 0.6m)보다 조금 넓게, 축소해 로봇이 작을 때는 화면에서 최소 12px */
+const PICK_RADIUS_M = 0.45;
+const PICK_RADIUS_PX = 12;
 /** 로컬 시계(epoch ms, 밀리초 아래까지) */
 const wallClock = () => performance.timeOrigin + performance.now();
 
 /**
  * 관제 맵 캔버스 (화면설계서 M01-3). 데이터는 fleet.worker가 받아(라이브 WebSocket, 없으면 미리보기 목 데이터) 디코딩해 넘깁니다.
- * 원천 · 서버 이벤트(알람)는 fleetLink로 React 기능에 넘기고, 알람 기능이 정한 고리 · 화살표(alarmOverlay)를 맵 위에 그립니다.
+ * 원천 · 서버 이벤트(알람 · 명령)는 fleetLink로 React 기능에 넘기고, 알람 기능이 정한 고리 · 화살표(alarmOverlay)를 맵 위에 그립니다.
+ * 맵을 클릭하면 로봇을 고르고(selection), 고른 로봇의 선택 링 · 경로선을 그리고 따라가며, 그 로봇 값만 4Hz로 React에 넘깁니다(selectedRobot).
  * React는 캔버스 자리만 만들고, 텔레메트리는 React 상태를 거치지 않고 티커가 FleetBuffer에서 직접 읽어 그립니다.
  * StrictMode에서 effect가 두 번 실행돼도 PixiJS 앱이 하나만 남도록 생성 · 해제를 짝지어 둡니다.
  */
@@ -103,19 +111,33 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
   const ringTextures = createAlarmRingTextures(app.renderer);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const alarms = new AlarmLayer(ringTextures, overlay, () => reducedMotion.matches);
+  const selected = new SelectionLayer(map, overlay);
 
-  const camera = new MapCamera(app, world, { width: map.width, height: map.height });
+  const camera = new MapCamera(
+    app,
+    world,
+    { width: map.width, height: map.height },
+    {
+      onTap(x, y, scale) {
+        const robot = pickRobot(sample, x, y, Math.max(PICK_RADIUS_M, PICK_RADIUS_PX / scale));
+        if (robot !== null) selection.getState().select(robot);
+      },
+      onPan: () => selection.getState().setFollow(false),
+    },
+  );
   const detachCamera = camera.attach();
   setMapController({
     zoomIn: () => camera.zoomIn(),
     zoomOut: () => camera.zoomOut(),
-    fit: () => camera.fit(),
-    focusRobot(robot) {
-      if (robot < 0 || robot >= sample.count) return false; // 아직 그리지 않았거나 없는 번호
-      camera.focusOn(sample.x[robot], sample.y[robot]);
-      return true;
+    fit() {
+      selection.getState().setFollow(false);
+      camera.fit();
     },
   });
+  /** 카메라가 마지막으로 옮겨 간 선택 (고를 때마다 한 번 그 로봇으로 옮기고, 그 뒤로는 따라가기면 매 프레임 가운데에 둠) */
+  let focusedSeq = -1;
+  let publishedRobot: number | null = null;
+  let nextSelectedAt = 0;
 
   let nextStatsAt = 0;
   let windowStart = wallClock();
@@ -147,6 +169,7 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
       onEvent: (event) => fleetLink.event(event),
     },
   );
+  fleetLink.setCommandPort((robot, command) => worker.command(robot, command));
   const onActivity = () => worker.markActive();
   for (const type of ACTIVITY_EVENTS) window.addEventListener(type, onActivity, { passive: true });
   const onVisibility = () => {
@@ -163,6 +186,23 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
     if (drawn) {
       robots.update(sample);
       alarms.update(sample, alarmOverlay.get(), now);
+      const sel = selection.getState();
+      const robot = sel.robot !== null && sel.robot < sample.count ? sel.robot : null;
+      if (sel.seq !== focusedSeq) {
+        // 아직 그리지 않은 번호(주소 ?robot= 로 먼저 고름)면 그려질 때까지 기다렸다가 옮김
+        if (robot !== null) camera.focusOn(sample.x[robot], sample.y[robot]);
+        if (robot !== null || sel.robot === null) focusedSeq = sel.seq;
+      } else if (sel.follow && robot !== null) {
+        camera.centerOn(sample.x[robot], sample.y[robot]);
+      }
+      selected.update(sample, sel);
+      if (robot !== publishedRobot || now >= nextSelectedAt) {
+        nextSelectedAt = now + STATS_INTERVAL_MS;
+        publishedRobot = robot;
+        selectedRobot.publish(
+          robot === null ? null : readSelectedRobot(sample, robot, buffer.speedOf(robot), map),
+        );
+      }
     }
 
     windowFrames++;
@@ -198,6 +238,8 @@ function mountScene(app: Application, map: WarehouseMapV1, palette: MapPalette):
     detachCamera();
     fleetStats.reset();
     fleetLink.reset();
+    selectedRobot.publish(null);
+    selected.destroy();
     alarms.destroy();
     ringTextures.atlas.destroy(true);
     robots.destroy();

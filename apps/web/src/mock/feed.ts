@@ -1,6 +1,6 @@
 import type { Schemas } from '@/api/schema';
 import type { WarehouseMapV1 } from '@/protocol/map';
-import { createMockFleet, type MockFleetOptions } from './fleet';
+import { createMockFleet, type MockFleet, type MockFleetOptions } from './fleet';
 
 /**
  * 목 로봇 무리를 10Hz 텔레메트리 프레임 흐름으로 바꿉니다. 서버 WebSocket 대신 쓰는 미리보기 데이터 원천입니다.
@@ -20,6 +20,8 @@ export type MockFeedPoll = {
 
 export type MockFeed = {
   readonly robots: readonly Schemas['RobotSummary'][];
+  /** 목 함대 (미리보기 원격 명령을 흉내 낼 때 씀) */
+  readonly fleet: MockFleet;
   poll(nowMs: number): MockFeedPoll;
 };
 
@@ -33,6 +35,7 @@ export function createMockFeed(
 
   return {
     robots: fleet.robots,
+    fleet,
     poll(nowMs) {
       if (!started) {
         started = true;

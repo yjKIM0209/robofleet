@@ -72,6 +72,22 @@ export class FleetBuffer {
     this.offset = this.offset === null ? o : this.offset + (o - this.offset) * OFFSET_SMOOTHING;
   }
 
+  /**
+   * 로봇 속도(m/s): 최근 두 스냅샷 사이 이동 거리 ÷ 시간. 텔레메트리에 속도 필드가 없어 위치로 계산합니다 (로봇 상세 4Hz 표시용).
+   * 스냅샷이 하나뿐이거나 그 로봇이 없으면 0.
+   */
+  speedOf(robot: number): number {
+    const n = this.frames.length;
+    if (n < 2) return 0;
+    const a = this.frames[n - 2];
+    const b = this.frames[n - 1];
+    const ka = indexOf(a, robot);
+    const kb = indexOf(b, robot);
+    const dt = (b.serverTimeMs - a.serverTimeMs) / 1000;
+    if (ka < 0 || kb < 0 || dt <= 0) return 0;
+    return Math.hypot(b.x[kb] - a.x[ka], b.y[kb] - a.y[ka]) / dt;
+  }
+
   /** nowMs(로컬 시계)에 그릴 값을 out에 씁니다. 스냅샷이 없으면 false. out 용량은 로봇 수 이상이어야 합니다. */
   sample(nowMs: number, out: FleetSample): boolean {
     const n = this.frames.length;
@@ -104,6 +120,13 @@ export class FleetBuffer {
     copyFrame(newest, out);
     return true;
   }
+}
+
+/** 프레임 안에서 그 로봇의 위치 (전체 스냅샷은 robotIndex 순서라 보통 k = robot) */
+function indexOf(f: TelemetryFrame, robot: number): number {
+  if (robot < f.count && f.robotIndex[robot] === robot) return robot;
+  for (let k = 0; k < f.count; k++) if (f.robotIndex[k] === robot) return k;
+  return -1;
 }
 
 function copyFrame(f: TelemetryFrame, out: FleetSample): void {

@@ -5,6 +5,7 @@ import {
   focusView,
   panBy,
   scaleLimits,
+  toWorld,
   zoomAt,
   type Size,
   type View,
@@ -15,16 +16,29 @@ export const FIT_MARGIN_M = 1;
 const WHEEL_PIXEL_SPEED = 0.0015;
 const WHEEL_LINE_SPEED = 0.05;
 const BUTTON_ZOOM = 1.25;
+/** 이만큼(px) 넘게 움직여야 드래그. 그보다 적으면 클릭(로봇 선택)으로 봅니다 */
+export const DRAG_THRESHOLD_PX = 5;
+
+export type CameraEvents = {
+  /** 맵을 클릭함 (드래그 아님). 월드 좌표(m)와 지금 배율(1m당 px) */
+  onTap?(x: number, y: number, scale: number): void;
+  /** 사용자가 맵을 끌어 옮기기 시작함 (따라가기 끄기) */
+  onPan?(): void;
+};
 
 /**
- * 맵 카메라: 휠 줌(커서 기준) · 드래그 이동 · 맞춤 (화면설계서 M01-3 · M01-4).
+ * 맵 카메라: 휠 줌(커서 기준) · 드래그 이동 · 맞춤 (화면설계서 M01-3 · M01-4), 클릭 · 따라가기 (D-9).
  * 사용자가 줌 · 이동하기 전에는 창 크기가 바뀌면 다시 맞춥니다. "맞춤"을 누르면 다시 그 상태로 돌아갑니다.
+ * 5px 안에서 눌렀다 떼면 클릭(onTap), 그보다 움직이면 드래그(onPan 한 번 + 이동)입니다.
  * 이벤트는 캔버스 DOM에 직접 겁니다 (PixiJS 이벤트 시스템을 거치지 않아 1,000개 스프라이트 판정 비용이 없음).
  */
 export class MapCamera {
   private view: View = { scale: 1, x: 0, y: 0 };
   private autoFit = true;
   private dragId: number | null = null;
+  private dragging = false;
+  private downX = 0;
+  private downY = 0;
   private lastX = 0;
   private lastY = 0;
 
@@ -32,7 +46,13 @@ export class MapCamera {
     private readonly app: Application,
     private readonly world: Container,
     private readonly mapSize: Size,
+    private readonly events: CameraEvents = {},
   ) {}
+
+  /** 지금 배율 (1m당 px) */
+  get scale(): number {
+    return this.view.scale;
+  }
 
   /** 이벤트를 걸고 해제 함수를 돌려줍니다. */
   attach(): () => void {
@@ -69,6 +89,15 @@ export class MapCamera {
     this.set(clampView(focusView(this.view, s, x, y, limits), s, this.mapSize));
   }
 
+  /** 월드 점 (m)을 화면 가운데로, 배율은 그대로 (따라가기: 매 프레임) */
+  centerOn(x: number, y: number): void {
+    const s = this.screen();
+    const v = this.view;
+    const next = { scale: v.scale, x: s.width / 2 - x * v.scale, y: s.height / 2 - y * v.scale };
+    this.autoFit = false;
+    this.set(clampView(next, s, this.mapSize));
+  }
+
   /** 화면 가운데를 기준으로 확대(factor > 1) · 축소 */
   zoomBy(factor: number): void {
     const s = this.screen();
@@ -95,6 +124,7 @@ export class MapCamera {
   }
 
   private set(view: View): void {
+    if (view.scale === this.view.scale && view.x === this.view.x && view.y === this.view.y) return;
     this.view = view;
     this.world.scale.set(view.scale);
     this.world.position.set(view.x, view.y);
@@ -109,14 +139,20 @@ export class MapCamera {
   private readonly onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 || this.dragId !== null) return;
     this.dragId = e.pointerId;
-    this.lastX = e.clientX;
-    this.lastY = e.clientY;
+    this.dragging = false;
+    this.downX = this.lastX = e.clientX;
+    this.downY = this.lastY = e.clientY;
     this.app.canvas.setPointerCapture(e.pointerId);
-    this.app.canvas.style.cursor = 'grabbing';
   };
 
   private readonly onPointerMove = (e: PointerEvent) => {
     if (e.pointerId !== this.dragId) return;
+    if (!this.dragging) {
+      if (Math.hypot(e.clientX - this.downX, e.clientY - this.downY) <= DRAG_THRESHOLD_PX) return;
+      this.dragging = true;
+      this.app.canvas.style.cursor = 'grabbing';
+      this.events.onPan?.();
+    }
     const dx = e.clientX - this.lastX;
     const dy = e.clientY - this.lastY;
     if (dx === 0 && dy === 0) return;
@@ -132,6 +168,12 @@ export class MapCamera {
     if (this.app.canvas.hasPointerCapture(e.pointerId))
       this.app.canvas.releasePointerCapture(e.pointerId);
     this.app.canvas.style.cursor = 'grab';
+    if (!this.dragging && e.type === 'pointerup') {
+      const rect = this.app.canvas.getBoundingClientRect();
+      const p = toWorld(this.view, e.clientX - rect.left, e.clientY - rect.top);
+      this.events.onTap?.(p.x, p.y, this.view.scale);
+    }
+    this.dragging = false;
   };
 
   private readonly onResize = () => {

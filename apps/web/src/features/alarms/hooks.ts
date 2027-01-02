@@ -4,7 +4,7 @@ import { ApiError } from '@/api/client';
 import { fleetLink, type FleetLinkSource } from '@/render/fleetLink';
 import { ackAlarm, alarmKeys, getOpenAlarms } from './api';
 import { alarmFeed } from './feed';
-import { applyAlarm, type Alarm } from './model';
+import { applyAlarm, clearRobotFaults, type Alarm } from './model';
 import { loadPreviewAlarms, previewAck } from './preview';
 
 /** 지금 데이터 원천 (맵 Worker가 정함). 정해지기 전에는 pending — 알람을 부르지 않습니다 */
@@ -38,8 +38,25 @@ export function useAlarmFeed(): void {
       refetch: () => void client.invalidateQueries({ queryKey: key }),
     });
     const unsubscribe = fleetLink.onMessage((message) => {
-      if (message.kind === 'hello') alarmFeed.hello(message.seq);
-      else alarmFeed.event(message.event);
+      if (message.kind === 'hello') {
+        alarmFeed.hello(message.seq);
+        return;
+      }
+      alarmFeed.event(message.event);
+      // 미리보기: 서버가 없으니 리셋 완료를 보고 그 로봇의 장애 알람을 직접 뺍니다 (라이브는 서버가 ALARM_UPDATED로 알림)
+      const { event } = message;
+      if (
+        fleetLink.getSource() === 'preview' &&
+        event.type === 'COMMAND_UPDATED' &&
+        event.payload.type === 'RESET' &&
+        event.payload.status === 'DONE' &&
+        event.payload.robotCode
+      ) {
+        const code = event.payload.robotCode;
+        client.setQueryData<Alarm[]>(alarmKeys.open('preview'), (old) =>
+          old ? clearRobotFaults(old, code) : old,
+        );
+      }
     });
     return () => {
       unsubscribe();

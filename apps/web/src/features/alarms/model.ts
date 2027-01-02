@@ -36,6 +36,15 @@ export function applyAlarm(list: readonly Alarm[], alarm: Alarm): Alarm[] {
   return rest.sort(compareAlarms);
 }
 
+/**
+ * 미리보기 전용: 리셋이 끝난 로봇의 장애 알람을 목록에서 뺍니다. 라이브에서는 서버가 장애 알람을 해소(ALARM_UPDATED CLEARED)로 알리므로 쓰지 않습니다.
+ * 바뀐 것이 없으면 같은 배열을 돌려줍니다.
+ */
+export function clearRobotFaults(list: readonly Alarm[], robotCode: string): Alarm[] {
+  const rest = list.filter((a) => !(a.type === 'ROBOT_FAULT' && a.robotCode === robotCode));
+  return rest.length === list.length ? (list as Alarm[]) : rest;
+}
+
 export type SeverityCounts = Record<AlarmSeverity | 'ALL', number>;
 
 export function countBySeverity(list: readonly Alarm[]): SeverityCounts {

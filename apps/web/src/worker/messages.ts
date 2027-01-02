@@ -15,6 +15,11 @@ export type ToWorker =
   | { type: 'view'; visible: boolean }
   /** 사용자 조작 (protocol/ws-v1.md ACTIVE). 메인 스레드가 1분에 한 번으로 줄여 보냅니다 */
   | { type: 'active' }
+  /**
+   * 미리보기 원격 명령 (서버 없음). 접수된 명령(REQUESTED)을 넘기면 목 함대가 흉내 내 COMMAND_UPDATED 이벤트로 알립니다.
+   * 라이브일 때는 REST(POST /robots/{code}/commands)로 보내므로 무시합니다.
+   */
+  | { type: 'command'; robot: number; command: Schemas['Command'] }
   | { type: 'stop' };
 
 /** 라이브를 그만둔 이유: 서버 없음 · 접속자 많음(4001) · 무조작(4002) · 다시 연결 5회 실패 */
