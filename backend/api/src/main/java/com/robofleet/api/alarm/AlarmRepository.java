@@ -2,6 +2,8 @@ package com.robofleet.api.alarm;
 
 import com.robofleet.sim.engine.AlarmSeverity;
 import java.time.Instant;
+import java.util.List;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -14,6 +16,9 @@ import org.springframework.data.repository.query.Param;
  */
 public interface AlarmRepository
         extends JpaRepository<AlarmEntity, Long>, JpaSpecificationExecutor<AlarmEntity> {
+
+    /** 로봇 상세의 최근 알람 (최신순) */
+    List<AlarmEntity> findByRobotIdOrderByRaisedAtDescIdDesc(long robotId, Pageable page);
 
     /** 확인: ACTIVE일 때만 ACKED로. 바뀐 행 수(0이면 이미 확인 · 해소됐거나 없음) */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

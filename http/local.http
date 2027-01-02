@@ -18,5 +18,21 @@ POST {{base}}/api/v1/sim/scenarios/deadlock
 ### 장애 시나리오 — 배터리 급감: 운행 로봇 3대 → MINOR, 한 대는 MAJOR. 충전을 시작하면 해소
 POST {{base}}/api/v1/sim/scenarios/battery-drain
 
-### 장애 시나리오 — 로봇 장애: 운행 로봇 1대가 멈춤 → CRITICAL (RESET 명령이 생기기 전까지는 서버를 다시 켜야 풀림)
+### 장애 시나리오 — 로봇 장애: 운행 로봇 1대가 멈춤 → CRITICAL (아래 RESET으로 복구)
 POST {{base}}/api/v1/sim/scenarios/robot-fault
+
+### 로봇 목록 (순서 = 텔레메트리 robotIndex)
+GET {{base}}/api/v1/robots
+
+### 로봇 상세 — 장애 부위 · 처리 중 명령 · 최근 알람 · 하는 일 · 남은 경로 (코드를 바꿔 쓰세요)
+GET {{base}}/api/v1/robots/AMR-0001
+
+### 원격 명령 — type: PAUSE · RESUME · RETURN_HOME · RESET. 결과는 WebSocket COMMAND_UPDATED · 아래 이력으로
+POST {{base}}/api/v1/robots/AMR-0001/commands
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{"type": "PAUSE"}
+
+### 명령 이력 (최근 24시간, 최신순)
+GET {{base}}/api/v1/commands?robotCode=AMR-0001

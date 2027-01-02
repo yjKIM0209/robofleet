@@ -10,6 +10,7 @@ import com.robofleet.sim.protocol.TelemetryFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.SplittableRandom;
 import java.util.function.IntPredicate;
 import java.util.stream.IntStream;
@@ -24,6 +25,7 @@ import java.util.stream.IntStream;
  *   <li>주차: 일이 없으면 가장 가까운 빈 선반 칸(통과 전용 열 제외) 아래로 갑니다. 배터리가 낮으면 충전소로 갑니다.
  *   <li>막힘: 1초 넘게 막히면 WAITING, 2.5초 넘으면 막힌 칸을 피해 경로를 다시 계산합니다 (3초에 한 번).
  *   <li>장애 시나리오: {@link #inject}로 데드락 · 배터리 급감 · 로봇 장애를 넣습니다 (시연용, 별도 난수).
+ *   <li>원격 명령: {@link #rejectReason}로 보낼 수 있는지 보고 {@link #execute}로 실행합니다 (일시정지 · 재개 · 복귀 · 리셋).
  * </ul>
  *
  * <p>결정적입니다: 같은 맵 · 설정 · 시드면 같은 결과입니다. 시스템 시계를 읽지 않고, 난수는 시드 고정 {@link SplittableRandom} 하나만 쓰며,
@@ -117,6 +119,15 @@ public final class Simulator implements FleetSimulation {
     /** 이번 틱에 멈춘 로봇이 있는 칸 (경로 탐색에서 장애물) */
     private final boolean[] blocked;
 
+    /** 로봇 → 처리 중인 원격 명령이 있음 (텔레메트리 flags bit2, 서버 명령 중계가 표시) */
+    private final boolean[] commandPending;
+
+    /**
+     * 자동 데드락 해소 (설계서 9-3). 끄면 DEADLOCK 알람(3초 넘게 이어진 순환)에 든 로봇은 우회 경로를 계산하지 않아 운영자 명령으로 풀어야 합니다
+     * (시연). 3초 전의 일시 정체는 두 모드 모두 2.5초 우회로 풉니다.
+     */
+    private boolean autoResolveDeadlock = true;
+
     private final int[] picks;
     private final int[] drops;
 
@@ -139,6 +150,7 @@ public final class Simulator implements FleetSimulation {
         this.occupant = new int[n];
         this.reservedBy = new int[n];
         this.blocked = new boolean[n];
+        this.commandPending = new boolean[config.robotCount()];
         Arrays.fill(occupant, -1);
         Arrays.fill(reservedBy, -1);
         this.picks = stationCells(map, NodeType.STATION_PICK);
@@ -193,7 +205,8 @@ public final class Simulator implements FleetSimulation {
             int battery = (int) Math.max(0, Math.min(100, Math.floor(o.battery)));
             int flags =
                     (o.loaded ? TelemetryFormat.FLAG_LOADED : 0)
-                            | (alarmed[o.index] ? TelemetryFormat.FLAG_ALARM : 0);
+                            | (alarmed[o.index] ? TelemetryFormat.FLAG_ALARM : 0)
+                            | (commandPending[o.index] ? TelemetryFormat.FLAG_COMMAND : 0);
             out.add(
                     new RobotTelemetry(
                             o.index,
@@ -210,6 +223,15 @@ public final class Simulator implements FleetSimulation {
     @Override
     public long tickCount() {
         return tick;
+    }
+
+    public boolean autoResolveDeadlock() {
+        return autoResolveDeadlock;
+    }
+
+    /** 자동 데드락 해소를 켜고 끕니다 (틱 스레드에서) */
+    public void setAutoResolveDeadlock(boolean on) {
+        this.autoResolveDeadlock = on;
     }
 
     public SimConfig config() {
@@ -432,7 +454,9 @@ public final class Simulator implements FleetSimulation {
                 if (o.waitTicks > WAITING_AFTER_TICKS) {
                     o.status = RobotStatus.WAITING;
                 }
-                if (o.waitTicks > REPLAN_AFTER_TICKS && tick > o.replanAfterTick) {
+                if (o.waitTicks > REPLAN_AFTER_TICKS
+                        && tick > o.replanAfterTick
+                        && (autoResolveDeadlock || !alarms.inDeadlock(o.index))) {
                     o.replanAfterTick = tick + REPLAN_COOLDOWN_TICKS;
                     replan(o, v);
                 }
@@ -517,6 +541,144 @@ public final class Simulator implements FleetSimulation {
             return;
         }
         goPark(o);
+    }
+
+    // ───────── 원격 명령 ─────────
+
+    /**
+     * 이 로봇에 지금 명령을 보낼 수 있는지 (설계서 6-4 "권한 · 상태 검증"). 보낼 수 없으면 화면에 보일 이유, 보낼 수 있으면 빈 값입니다. 틱 스레드에서만
+     * 부릅니다.
+     */
+    public Optional<String> rejectReason(int robot, RobotCommand command) {
+        if (robot < 0 || robot >= robots.length) {
+            return Optional.of("없는 로봇입니다");
+        }
+        Robot o = robots[robot];
+        if (o.status == RobotStatus.OFFLINE) {
+            return Optional.of("통신이 끊긴 로봇입니다");
+        }
+        return switch (command) {
+            case PAUSE ->
+                    o.status == RobotStatus.ERROR
+                            ? Optional.of("장애 상태입니다. 리셋을 먼저 하세요")
+                            : o.status == RobotStatus.PAUSED
+                                    ? Optional.of("이미 일시정지 상태입니다")
+                                    : Optional.empty();
+            case RESUME ->
+                    o.status == RobotStatus.PAUSED
+                            ? Optional.empty()
+                            : Optional.of("일시정지 상태가 아닙니다");
+            case RETURN_HOME -> {
+                if (o.status == RobotStatus.ERROR) {
+                    yield Optional.of("장애 상태입니다. 리셋을 먼저 하세요");
+                }
+                if (o.loaded) {
+                    yield Optional.of("짐을 실은 로봇은 선반 아래로 갈 수 없습니다. 하역한 뒤 다시 시도하세요");
+                }
+                RobotStatus now = o.status == RobotStatus.PAUSED ? o.pausedFrom : o.status;
+                yield now == RobotStatus.LOADING
+                        ? Optional.of("적재 · 하역 중입니다. 끝난 뒤 다시 시도하세요")
+                        : Optional.empty();
+            }
+            case RESET ->
+                    o.status == RobotStatus.ERROR ? Optional.empty() : Optional.of("장애 상태가 아닙니다");
+        };
+    }
+
+    /**
+     * 명령을 실행합니다 (로봇이 명령을 받은 순간). 실패하면 이유, 성공하면 빈 값입니다. 보낸 뒤 상태가 바뀌었을 수 있어 {@link #rejectReason}를 다시
+     * 봅니다. 틱 스레드에서 틱 사이에만 부릅니다.
+     */
+    public Optional<String> execute(int robot, RobotCommand command) {
+        Optional<String> refused = rejectReason(robot, command);
+        if (refused.isPresent()) {
+            return refused;
+        }
+        Robot o = robots[robot];
+        switch (command) {
+            case PAUSE -> {
+                o.pausedFrom = o.status;
+                o.status = RobotStatus.PAUSED;
+            }
+            case RESUME -> {
+                RobotStatus back = o.pausedFrom == null ? RobotStatus.IDLE : o.pausedFrom;
+                o.pausedFrom = null;
+                o.status = back == RobotStatus.WAITING ? RobotStatus.MOVING : back;
+                o.waitTicks = 0;
+            }
+            case RETURN_HOME -> {
+                return returnHome(o);
+            }
+            case RESET -> {
+                o.fault = null;
+                o.status = hasWayToGo(o) ? RobotStatus.MOVING : RobotStatus.IDLE;
+                o.waitTicks = 0;
+                o.blockedBy = -1;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** 처리 중인 원격 명령 표시 (텔레메트리 flags bit2). 서버 명령 중계가 보낼 때 켜고 끝나면 끕니다 */
+    public void markCommand(int robot, boolean pending) {
+        if (robot >= 0 && robot < commandPending.length) {
+            commandPending[robot] = pending;
+        }
+    }
+
+    /** 로봇 상세용 지금 상태 (틱 스레드에서 만들어 넘김) */
+    public RobotView view(int robot) {
+        Robot o = robots[robot];
+        List<Integer> route = new ArrayList<>();
+        if (o.next >= 0) {
+            route.add(o.next);
+        }
+        for (int k = o.routePos; k < o.route.length; k++) {
+            if (route.isEmpty() || route.get(route.size() - 1) != o.route[k]) {
+                route.add(o.route[k]);
+            }
+        }
+        return new RobotView(
+                o.index,
+                o.status,
+                o.task == Task.NONE ? null : o.task.name(),
+                o.parked,
+                o.loaded,
+                o.goal,
+                route,
+                o.status == RobotStatus.ERROR ? o.fault : null);
+    }
+
+    /**
+     * 복귀: 하던 일을 그만두고 가장 가까운 빈 선반 칸(통과 전용 열 제외)을 예약해 갑니다. 막고 있는 로봇이 있으면 그 칸을 피해 찾아, 데드락에서 빠져나옵니다. 이미
+     * 주차해 쉬고 있으면 할 일이 없습니다.
+     */
+    private Optional<String> returnHome(Robot o) {
+        RobotStatus now = o.status == RobotStatus.PAUSED ? o.pausedFrom : o.status;
+        if (o.parked && now == RobotStatus.IDLE) {
+            o.status = RobotStatus.IDLE;
+            o.pausedFrom = null;
+            return Optional.empty();
+        }
+        int avoid = o.blockedBy >= 0 ? robots[o.blockedBy].cell : -1;
+        IntPredicate free =
+                k -> rules.isParkable(k) && occupant[k] < 0 && reservedBy[k] < 0 && k != avoid;
+        int[] route = paths.find(origin(o), false, free, k -> false, avoid, blocked);
+        if (route == null) {
+            return Optional.of("주차할 빈 자리까지 갈 길이 없습니다");
+        }
+        releaseGoal(o);
+        o.parked = false;
+        o.pausedFrom = null;
+        reserveGoal(o, Task.PARK, route);
+        o.blockedBy = -1;
+        o.replanAfterTick = tick;
+        return Optional.empty();
+    }
+
+    /** 갈 곳이 남아 있는지 (이동 중인 다음 칸 · 남은 경로 · 아직 닿지 않은 목적지) */
+    private static boolean hasWayToGo(Robot o) {
+        return o.next >= 0 || o.remaining() > 0 || (o.goal >= 0 && o.cell != o.goal);
     }
 
     // ───────── 장애 시나리오 ─────────

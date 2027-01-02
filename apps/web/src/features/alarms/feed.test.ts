@@ -66,6 +66,22 @@ describe('알람 실시간 반영 (설계서 7-3 · 8-4)', () => {
     expect(state.refetches).toBe(1);
   });
 
+  it('명령 이벤트는 알람 목록을 바꾸지 않지만 순번은 이어진 것으로 센다', () => {
+    const { feed, state } = harness();
+    feed.hello(10);
+    state.list = [];
+    feed.event(raised(11, alarm(1)));
+    feed.event({
+      type: 'COMMAND_UPDATED',
+      seq: 12,
+      ts: 0,
+      payload: { id: 'c1', status: 'SENT' } as never,
+    });
+    feed.event(raised(13, alarm(2)));
+    expect(state.list.map((a) => a.id)).toEqual([2, 1]);
+    expect(state.refetches).toBe(1); // HELLO 때 한 번뿐
+  });
+
   it('순번이 건너뛰면(놓친 이벤트) 반영은 하되 REST로 다시 맞춘다', () => {
     const { feed, state } = harness();
     feed.hello(10);

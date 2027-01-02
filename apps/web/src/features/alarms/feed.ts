@@ -38,8 +38,12 @@ export class AlarmFeed {
   event(event: LiveEvent): void {
     const skipped = this.lastSeq !== null && event.seq !== this.lastSeq + 1;
     this.lastSeq = event.seq;
-    if (this.loading > 0) this.duringLoad.push(event.payload);
-    this.target?.update((list) => applyAlarm(list, event.payload));
+    if (event.type === 'ALARM_RAISED' || event.type === 'ALARM_UPDATED') {
+      const alarm = event.payload;
+      if (this.loading > 0) this.duringLoad.push(alarm);
+      this.target?.update((list) => applyAlarm(list, alarm));
+    }
+    // 명령 이벤트도 같은 순번을 쓰므로 순번 확인에는 셉니다 (알람 목록은 그대로)
     if (skipped) this.target?.refetch();
   }
 

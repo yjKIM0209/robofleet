@@ -136,7 +136,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 로봇 상세 (모델 제원 · 고장 부위 · 현재 미션 · 처리 중 명령 · 최근 알람 3건) */
+        /** 로봇 상세 (모델 제원 · 고장 부위 · 현재 미션 · 처리 중 명령 · 최근 알람 3건 · 하는 일 · 경로) */
         get: operations["getRobot"];
         put?: never;
         post?: never;
@@ -158,8 +158,10 @@ export interface paths {
         /**
          * 개별 로봇 명령 (PAUSE · RESUME · RETURN_HOME · RESET)
          * @description 요청을 기록하고 바로 `202`를 돌려줍니다. 최종 결과는 WS `COMMAND_UPDATED`로 받습니다 (낙관적 업데이트 없음).
-         *     상태 검증에 실패하면(통신 끊김 · 같은 로봇에 처리 중인 명령 있음 등) `202` + `status: REJECTED` + `failureReason`으로 답하고 이력에 남깁니다.
-         *     같은 `Idempotency-Key`로 다시 보내면 새 명령을 만들지 않고 처음 명령을 돌려줍니다.
+         *     같은 로봇에 처리 중인 명령이 있으면 `202` + `status: REJECTED` + `failureReason`으로 바로 답하고 이력에 남깁니다.
+         *     로봇 상태로 할 수 없는 명령(일시정지 아닌 로봇에 RESUME 등)은 다음 틱에 `REJECTED`로 바뀌어 이벤트로 옵니다.
+         *     같은 `Idempotency-Key`로 다시 보내면 새 명령을 만들지 않고 처음 명령을 돌려주고, 같은 키로 다른 명령이면 `409`입니다.
+         *     진행: REQUESTED → SENT → (로봇 응답 100~300ms) ACKED → DONE. 약 2%는 통신 오류로 FAILED, 5초 안에 응답이 없으면 TIMEOUT.
          */
         post: operations["sendRobotCommand"];
         delete?: never;
@@ -550,6 +552,16 @@ export interface components {
         };
         /** @enum {string} */
         FaultComponent: "LIDAR" | "DRIVE_L" | "DRIVE_R" | "BUMPER" | "BATTERY";
+        /**
+         * @description 로봇 상태 (설계서 6-2, 텔레메트리 status 바이트 0~7과 같은 순서)
+         * @enum {string}
+         */
+        RobotStatus: "IDLE" | "MOVING" | "LOADING" | "CHARGING" | "PAUSED" | "WAITING" | "ERROR" | "OFFLINE";
+        /**
+         * @description 로봇이 하는 일 — 피킹 스테이션으로 · 하역 스테이션으로 · 주차하러 · 충전하러
+         * @enum {string}
+         */
+        RobotTask: "PICK" | "DROP" | "PARK" | "CHARGE";
         RobotDetail: {
             /** Format: int32 */
             index: number;
@@ -560,12 +572,27 @@ export interface components {
             homeNodeId: number | null;
             /** @description 장애(ERROR)일 때 고장 부위 */
             faultComponent: components["schemas"]["FaultComponent"] | null;
-            /** @description 진행 중인 미션 (없으면 null) */
+            /** @description 진행 중인 미션 (없으면 null, 미션 저장 기능 전에는 항상 null) */
             currentMission: components["schemas"]["Mission"] | null;
             /** @description 처리 중인 명령 (있으면 그 로봇의 명령 버튼을 막음) */
             pendingCommand: components["schemas"]["Command"] | null;
             /** @description 최근 알람 3건 (최신순) */
             recentAlarms: components["schemas"]["Alarm"][];
+            /** @description 요청 시점 상태 (부하 측정 모드면 null) */
+            status: components["schemas"]["RobotStatus"] | null;
+            /** @description 하는 일 (없으면 null). 미션 저장 기능 전에는 currentMission 대신 이 값으로 "피킹 P3로 이동 중"처럼 보여 줍니다 */
+            task: components["schemas"]["RobotTask"] | null;
+            /** @description 선반 아래 주차 위치에 서 있음 */
+            parked: boolean;
+            /** @description 짐 있음 */
+            loaded: boolean;
+            /**
+             * Format: int32
+             * @description 목적지 칸 (없으면 null)
+             */
+            goalNodeId: number | null;
+            /** @description 지금부터 목적지까지 지날 칸 id (이동 중인 다음 칸 포함, 경로선용) */
+            route: number[];
         };
         /** @enum {string} */
         CommandType: "PAUSE" | "RESUME" | "RETURN_HOME" | "RESET" | "EMERGENCY_STOP_ALL" | "RESUME_ALL";
@@ -1244,6 +1271,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
         };
     };

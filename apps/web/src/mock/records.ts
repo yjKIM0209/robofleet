@@ -1,7 +1,7 @@
 import type { Schemas } from '@/api/schema';
 import { createRandom, type Random } from '@/lib/random';
 import type { WarehouseMapV1 } from '@/protocol/map';
-import { FLAG_LOADED, RobotStatusCode } from '@/protocol/telemetry';
+import { FLAG_LOADED, ROBOT_STATUS_NAMES, RobotStatusCode } from '@/protocol/telemetry';
 import type { MockFleet } from './fleet';
 
 /**
@@ -320,6 +320,10 @@ export function mockRobotDetail(
 ): Schemas['RobotDetail'] | null {
   const robot = fleet.robots.find((r) => r.code === code);
   if (!robot) return null;
+  const now = fleet.telemetry()[robot.index];
+  const { target } = fleet.nodes();
+  const status = ROBOT_STATUS_NAMES[now.status] ?? null;
+  const moving = target[robot.index] >= 0;
   return {
     ...robot,
     modelSpec: fleet.model,
@@ -328,5 +332,12 @@ export function mockRobotDetail(
       records.missions.find((m) => m.robotCode === code && m.status === 'IN_PROGRESS') ?? null,
     pendingCommand: null,
     recentAlarms: records.alarms.filter((a) => a.robotCode === code).slice(0, 3),
+    status,
+    // 목 함대는 목적지를 따로 두지 않아 다음 칸까지만 경로로 봅니다
+    task: moving ? ((now.flags & FLAG_LOADED) !== 0 ? 'DROP' : 'PICK') : null,
+    parked: status === 'IDLE' && !moving,
+    loaded: (now.flags & FLAG_LOADED) !== 0,
+    goalNodeId: moving ? target[robot.index] : null,
+    route: moving ? [target[robot.index]] : [],
   };
 }

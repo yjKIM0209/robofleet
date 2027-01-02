@@ -2,6 +2,8 @@ package com.robofleet.api.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.robofleet.api.command.CommandRelay;
+import com.robofleet.api.sim.SimEventListener;
 import com.robofleet.api.sim.SimProperties;
 import com.robofleet.api.sim.SimulationRunner;
 import com.robofleet.sim.engine.AlarmEvent;
@@ -36,10 +38,17 @@ class ScenarioInjectionTest {
 
     private SimulationRunner runner(boolean stressMode) {
         return new SimulationRunner(
-                new SimProperties(1, 1000, 100, true, stressMode),
+                new SimProperties(1, 1000, 100, true, stressMode, true),
                 sessions,
                 new TelemetryBroadcaster(sessions),
-                List.of(events::addAll),
+                List.of(
+                        new SimEventListener() {
+                            @Override
+                            public void onAlarmEvents(List<AlarmEvent> batch) {
+                                events.addAll(batch);
+                            }
+                        }),
+                new CommandRelay(),
                 clock,
                 meters,
                 false);

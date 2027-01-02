@@ -220,7 +220,7 @@ describe('라이브 데이터 원천 (protocol/ws-v1.md · 설계서 7-3)', () =
     expect(h.types()).toEqual(['source', 'error']);
   });
 
-  it('알람 이벤트는 해석하지 않고 순번과 함께 그대로 넘기고(숨긴 탭에서도), 모르는 이벤트 · 깨진 JSON은 버린다', () => {
+  it('알람 · 명령 이벤트는 해석하지 않고 순번과 함께 그대로 넘기고(숨긴 탭에서도), 모르는 이벤트 · 깨진 JSON은 버린다', () => {
     const h = harness();
     const live = new LiveSource(URL, h.deps);
     live.start();
@@ -230,11 +230,14 @@ describe('라이브 데이터 원천 (protocol/ws-v1.md · 설계서 7-3)', () =
     live.setVisible(false);
     const alarm = { id: 3, type: 'DEADLOCK', status: 'ACTIVE' };
     s.message(JSON.stringify({ type: 'ALARM_RAISED', seq: 8, ts: 2, payload: alarm }));
-    s.message(JSON.stringify({ type: 'COMMAND_UPDATED', seq: 9, ts: 3, payload: {} }));
+    const command = { id: 'c1', status: 'SENT' };
+    s.message(JSON.stringify({ type: 'COMMAND_UPDATED', seq: 9, ts: 3, payload: command }));
+    s.message(JSON.stringify({ type: 'MISSION_UPDATED', seq: 10, ts: 3, payload: {} }));
     s.message(JSON.stringify({ type: 'ALARM_UPDATED', seq: 'x', ts: 3, payload: alarm }));
     s.message('{not json');
     expect(h.posted.filter((p) => p.message.type === 'event').map((p) => p.message)).toEqual([
       { type: 'event', event: { type: 'ALARM_RAISED', seq: 8, ts: 2, payload: alarm } },
+      { type: 'event', event: { type: 'COMMAND_UPDATED', seq: 9, ts: 3, payload: command } },
     ]);
   });
 });
